@@ -1,0 +1,41 @@
+{
+  "run_id": "run-b-spike",
+  "scenario_id": "B",
+  "random_seed": 42,
+  "warmup_limit": 30,
+  "adwin_delta": 0.05,
+  "threshold_l_s": 0.05,
+  "threshold_l_c": 0.05,
+  "threshold_tau": 0.5,
+  "kafka_topic": "span-events-run-b-spike",
+  "git_commit_hash": "not_a_git_repository",
+  "jvm_version": "17.0.18",
+  "flink_version": "Version: 1.17.0, Commit ID: 69ecda0",
+  "parameter_values": {
+    "seed": 42,
+    "warmup": 30,
+    "delta": 0.05,
+    "l_s": 0.05,
+    "l_c": 0.05,
+    "tau": 0.5
+  },
+  "configuration_snapshot": "# Flink Configuration\nflink.rest.bind.address=0.0.0.0\nflink.rest.port=8081\nflink.jars=file:///dependencies/*.jar\n\n# Kafka Configuration\nkafka.bootstrap.servers=localhost:9092\n\n# Topics Configuration\ntopics.output=span-output\n\n# Watermark Configuration\nwatermark.auto.interval=100\nwatermark.max.out.of.orderness.ms=1000\n\n# Window size\nwindow.size.seconds=5\nflink.parallelism=4\nwindow.size.ms=1000\nwatermark.strategy=proposed\nrun.id=run-b-spike\nscenario.id=B\nrandom.seed=42\nwarmup.limit=30\nadwin.delta=0.05\nthreshold.l_s=0.05\nthreshold.l_c=0.05\nthreshold.tau=0.5\ntopics.input=span-events-run-b-spike\nkafka.group.id=watermark-processor-run-b-spike\n",
+  "summary": {
+    "total_drifts": 0,
+    "total_suppressions": 4,
+    "average_stagnation_duration_ms": 16.0,
+    "max_watermark_lag_ms": 0,
+    "average_lateness_ratio": 0.0,
+    "incomplete_span_peak": 100,
+    "rmsd_stats": {
+      "mean": 324.8113333333333,
+      "min": 21.385,
+      "max": 1764.81,
+      "std_dev": 705.540577668405
+    }
+  },
+  "anomalies": [
+    "Zero drift detected for spike/congestion Scenario B"
+  ],
+  "invariant_violations": []
+}

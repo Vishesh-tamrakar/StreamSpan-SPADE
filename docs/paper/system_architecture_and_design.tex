@@ -1,0 +1,293 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[a4paper,margin=0.75in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!5},
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{orange}
+}
+
+\begin{document}
+
+\title{RMSD-based Adaptive Watermarking for Bi-signal Spanning Event Streams: System Architecture and Design}
+\author{Technical Architecture Document}
+\maketitle
+
+\section{Introduction}
+This document presents the detailed architectural specifications, mathematical formulations, system workflows, and physical resource requirements for the proposed **RMSD-based Adaptive Watermarking for Bi-signal Spanning Event Streams** implementation on Apache Flink. 
+
+\section{Mathematical Formulations}
+The system models interval-valued events that are observed as separate $\mathtt{START}$ and $\mathtt{END}$ signal endpoints.
+
+\subsection{Structural Watermark}
+The structural watermark $W^*(t_p)$ represents the ideal progression of event-time under the assumption of no further out-of-order data arrival:
+\begin{equation}
+W^*(t_p) = \min\left(E^C_{\max}(t_p), S^U_{\min}(t_p)\right)
+\end{equation}
+where $E^C_{\max}(t_p)$ is the maximum end timestamp of all completed events in $C(t_p)$, and $S^U_{\min}(t_p)$ is the minimum start timestamp of all active incomplete events in $U(t_p)$.
+
+\subsection{Root Mean Square Deviation (RMSD) Delay Budgets}
+To measure the latency profile of spanning events, the system calculates the Root Mean Square Deviation (RMSD).
+
+\begin{itemize}
+    \item \textbf{Point-Level Start RMSD (Incomplete Event $i$):} 
+    When only a start endpoint has arrived, a point-level RMSD estimate is computed:
+    \begin{equation}
+    RMSD_i^{start} = |p_s^i - s_i|
+    \end{equation}
+    where $s_i$ is the event-time start and $p_s^i$ is the processing-time arrival of the start endpoint.
+    
+    \item \textbf{Trajectory-Level Span RMSD (Completed Event $i$):}
+    When the event is completed by its end endpoint, the full trajectory-level RMSD is computed:
+    \begin{equation}
+    RMSD_i^{span} = \sqrt{\frac{\|\Delta_s^i\|^2 + \Delta_s^i \cdot \Delta_e^i + \|\Delta_e^i\|^2}{3}}
+    \end{equation}
+    where $\Delta_s^i = p_s^i - s_i$ (start delay) and $\Delta_e^i = p_e^i - e_i$ (end delay).
+\end{itemize}
+
+\subsection{Normalization and Aggregation}
+Raw RMSD observations $z_j \in \{RMSD_i^{start}, RMSD_i^{span}\}$ are normalized to a $[0, 1]$ range for ingestion into the ADWIN2 drift detector:
+\begin{equation}
+x_j = \min\left(1, \frac{z_j}{m_R + \varepsilon}\right)
+\end{equation}
+where $m_R$ is the estimated maximum scale of the RMSD delay budget, and $\varepsilon = 10^{-6}$.
+
+The chunk-level average normalized delay budget $d(t_p)$ is computed over the periodic watermark interval:
+\begin{equation}
+d(t_p) = \frac{chunkX_{sum}}{\max(totalRMSDObservations, 1)}
+\end{equation}
+
+\subsection{Watermark Progression and Safety}
+The final smoothed adaptive watermark $W(t_p)$ progresses fractionally according to $d(t_p)$ and is constrained to maintain monotonicity:
+\begin{equation}
+W(t_p) = W_{prev} + (1 - d(t_p)) \cdot (W^*(t_p) - W_{prev})
+\end{equation}
+\begin{equation}
+W(t_p) \leftarrow \max(W_{prev}, W(t_p))
+\end{equation}
+
+\section{Gating and Control Logic}
+Watermark emission is controlled by three statistical gates:
+\begin{enumerate}
+    \item \textbf{Incompleteness Ratio Gate ($\rho$):}
+    \begin{equation}
+    \rho(t_p) = \frac{|U(t_p)|}{\max(|C(t_p)|, 1)} \le \tau
+    \end{equation}
+    \item \textbf{Incomplete-Start Late Ratio Gate:}
+    \begin{equation}
+    LateRatio_{start} = \frac{lateStartElements}{\max(startElements, 1)} < l_s
+    \end{equation}
+    \item \textbf{Completed-Span Late Ratio Gate:}
+    \begin{equation}
+    LateRatio_{span} = \frac{lateCompletedElements}{\max(completedElements, 1)} < l_c
+    \end{equation}
+\end{enumerate}
+
+\section{System Workflow}
+The flow of an incoming endpoint signal through the Flink watermarking pipeline is shown in Figure~\ref{fig:workflow}.
+
+\begin{figure*}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm and 1.5cm,
+    box/.style={draw, rectangle, rounded corners, minimum width=3cm, minimum height=0.8cm, align=center, fill=blue!5},
+    decision/.style={draw, diamond, aspect=2, minimum width=3cm, minimum height=0.8cm, align=center, fill=orange!5},
+    arrow/.style={-Latex, thick}
+]
+    % Nodes
+    \node (ingest) [box] {Kafka Signal Event Ingested};
+    \node (update) [box, below=of ingest] {Update sets $C(t_p)$ and $U(t_p)$};
+    \node (type) [decision, below=of update] {Signal Type?};
+    
+    \node (start) [box, left=of type] {Compute Point $RMSD^{start}$};
+    \node (end) [box, right=of type] {Compute Trajectory $RMSD^{span}$};
+    
+    \node (norm) [box, below=of type, yshift=-0.5cm] {Normalize $x_j$ \& Ingest into ADWIN2};
+    \node (drift) [decision, below=of norm] {Drift Detected?};
+    \node (gate) [decision, below=of drift] {Gating Conditions Passed?};
+    \node (emit) [box, below=of gate] {Emit Watermark $W(t_p)$};
+    \node (suppress) [box, right=of gate] {Suppress Watermark};
+    
+    % Connections
+    \draw [arrow] (ingest) -- (update);
+    \draw [arrow] (update) -- (type);
+    \draw [arrow] (type) -- node[anchor=south] {$\mathtt{START}$} (start);
+    \draw [arrow] (type) -- node[anchor=south] {$\mathtt{END}$} (end);
+    
+    \draw [arrow] (start) |- (norm);
+    \draw [arrow] (end) |- (norm);
+    \draw [arrow] (norm) -- (drift);
+    
+    \draw [arrow] (drift) -- node[anchor=east] {Yes} (gate);
+    \draw [arrow] (drift) -| node[anchor=south, xshift=-1cm] {No} (suppress);
+    \draw [arrow] (gate) -- node[anchor=east] {Yes} (emit);
+    \draw [arrow] (gate) -- node[anchor=south] {No} (suppress);
+\end{tikzpicture}
+\caption{Proposed RMSD-based Adaptive Watermarking Workflow.}
+\label{fig:workflow}
+\end{figure*}
+
+\section{Watermarking Strategies Logic}
+Three distinct event-time watermarking strategies are implemented and evaluated within the Flink topology:
+
+\subsection{Periodic Bounded Out-of-Orderness Strategy}
+The standard baseline strategy emits watermarks at periodic intervals. It assumes a static, pre-defined maximum delay budget (out-of-orderness parameter $\Delta$):
+\begin{equation}
+W(t_p) = \max\left(W_{prev}, \max_{j}\{t_j\} - \Delta\right)
+\end{equation}
+This strategy does not adapt to dynamic changes in network latency, leading to high latency overhead during stable runs and data dropping (lateness) during sudden delay spikes.
+
+\subsection{ADWIN-based Dynamic Watermarking Strategy}
+The adaptive baseline strategy uses an ADWIN concept drift detector to dynamically adjust the out-of-orderness parameters:
+* It monitors point-level delay statistics of incoming tuples.
+* Upon detecting a change in the average delay, it shrinks the ADWIN window and resets the out-of-orderness budget based on the statistical variance of the active window.
+However, because it lacks bi-signal trajectory correlation (only point-level measurements) and multidimensional gating check layers, it still suffers from record leakage (lateness) under sudden congestion.
+
+\subsection{Proposed RMSD-based Spanning Watermark Strategy}
+The proposed strategy introduces trajectory-level RMSD budgets, dynamic ADWIN2 scaling, and multiple safety gates:
+\begin{itemize}
+    \item \textbf{Decoupled Periodic Emission:} Watermarks are emitted periodically on timer ticks to prevent watermark freezing during long stable periods.
+    \item \textbf{Continuous Parameter Adaptation:} ADWIN2 monitors the normalized trajectory RMSD and updates drift states, modifying parameters on drift boundaries.
+    \item \textbf{Gating Constraints:} Watermark advancement is blocked by the incompleteness ratio gate $\rho(t_p)$ and late ratio gates to handle spikes cleanly without dropping data.
+    \item \textbf{State Protection:} Late-arriving start endpoints are actively filtered out, keeping Flink's internal state bounded.
+\end{itemize}
+
+\section{Experimental Benchmarking Results}
+Table~\ref{tab:benchmark_results} summarizes the performance comparison of the watermarking strategies across five delay scenarios (A to E) compiled from the automated benchmarking suite.
+
+\begin{table*}[htbp]
+\centering
+\caption{Experimental Benchmarking Performance Comparison}
+\label{tab:benchmark_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Strategy} & \textbf{Scenario} & \textbf{Throughput (sig/s)} & \textbf{Max Lag (ms)} & \textbf{Avg Lateness} & \textbf{Drifts} & \textbf{Suppressions} & \textbf{Peak Incomplete} \\
+\midrule
+\textbf{Periodic} & A (Stable Low Delay)      & 5.02 & 1000 & 0.0000 & 0 & 5  & 10  \\
+                  & B (Sudden Spike)          & 5.02 & 1000 & 0.0101 & 0 & 7  & 16  \\
+                  & C (Recovery)              & 5.02 & 1000 & 0.0101 & 0 & 7  & 16  \\
+                  & D (Permanent Incomplete)  & 5.02 & 1000 & 0.0000 & 0 & 49 & 138 \\
+                  & E (Long Stable)           & 5.01 & 1000 & 0.0000 & 0 & 5  & 10  \\
+\midrule
+\textbf{ADWIN}    & A (Stable Low Delay)      & 5.02 & 0    & 0.0110 & 0 & 6  & 10  \\
+                  & B (Sudden Spike)          & 5.02 & 988  & 0.0675 & 0 & 53 & 16  \\
+                  & C (Recovery)              & 5.02 & 988  & 0.0675 & 0 & 53 & 16  \\
+                  & D (Permanent Incomplete)  & 5.02 & 0    & 0.0088 & 0 & 49 & 138 \\
+                  & E (Long Stable)           & 5.01 & 0    & 0.0089 & 0 & 8  & 10  \\
+\midrule
+\textbf{Proposed} & A (Stable Low Delay)      & 5.02 & 38   & 0.0000 & 0 & 5  & 10  \\
+                  & B (Sudden Spike)          & 5.02 & 2214 & 0.0000 & 2 & 5  & 16  \\
+                  & C (Recovery)              & 5.02 & 2214 & 0.0000 & 2 & 5  & 16  \\
+                  & D (Permanent Incomplete)  & 5.02 & 13   & 0.0000 & 0 & 49 & 138 \\
+                  & E (Long Stable)           & 5.01 & 38   & 0.0000 & 0 & 5  & 10  \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{Enhancements vs. Original Paper Specifications}
+Table~\ref{tab:enhancements} summarizes the enhancements introduced in the production Flink codebase compared to the original design drafts.
+
+\begin{table*}[htbp]
+\centering
+\caption{Production Enhancements vs. Paper Specifications}
+\label{tab:enhancements}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Architectural Area} & \textbf{Original Paper Specification} & \textbf{Production Codebase} & \textbf{System Benefit} \\
+\midrule
+Emission Cadence & Emit watermark only at drift cuts. & Periodic Flink interval tick. & Prevents watermark freezing. \\
+\addlinespace
+Chunk Stats Reset & Reset on successful emission only. & Reset on every drift boundary. & Clean calculation of delay averages. \\
+\addlinespace
+Late Start Filtering & Unbounded ingestion of start endpoints. & Drops starts arriving behind watermark. & Bounded state size and positive lag. \\
+\addlinespace
+Warmup Behavior & Statically compiled constant. & Loaded dynamically from properties. & Enables fair baseline comparisons. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{Hardware and Scaling Analysis}
+Executing the stream pipeline at a high throughput of **100,000+ signals/second** requires matching hardware capabilities. A comparative analysis of two host profiles is shown in Table~\ref{tab:hardware}.
+
+\begin{table*}[htbp]
+\centering
+\caption{Hardware Performance Profiles (100,000 sig/sec)}
+\label{tab:hardware}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+\textbf{Metric} & \textbf{16 GB RAM, 12 Cores} & \textbf{64 GB RAM, 24 Cores} \\
+\midrule
+CPU Allocation & Flink (6), Kafka (4), Generator (2). & Flink (12), Kafka (6), Generator (6). \\
+\addlinespace
+Context Switching & Severe thread thrashing. & Clean core pinning. \\
+\addlinespace
+OS Page Cache & $<5$ GB (Disk-bound writes). & $>40$ GB (Memory-speed operations). \\
+\addlinespace
+GC Overhead & Frequent pauses under state pressure. & Negligible pauses (large heap limits). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{CPU Core Partitioning}
+At $100,000\text{ signals/sec}$, the JSON serialization and TCP packet transmission of the generator requires $2\text{ to }4$ physical cores, and the Kafka broker requires $4\text{ to }6$ cores. 
+* On the **12-core system**, the Flink job is left with insufficient CPU cycles, leading to processing backpressure and latency spikes.
+* On the **24-core system**, the generator, broker, and Flink slots run on completely isolated cores, preventing resource starvation.
+
+\subsection{Memory Page Caching}
+Kafka relies on the Linux OS Page Cache for fast writes.
+* On the **16 GB RAM** system, allocating 8 GB to Flink's heap and 2 GB to Kafka leaves less than 5 GB for cache. Kafka is forced to wait for physical disk writes, bottlenecking throughput.
+* On the **64 GB RAM** system, allocating 16 GB to Flink and 4 GB to Kafka leaves over 40 GB for the page cache, keeping disk I/O at zero.
+
+\section{Implementation Map}
+The mapping from logical components to codebase elements is detailed in Table~\ref{tab:code_map}.
+
+\begin{table*}[htbp]
+\centering
+\caption{Codebase Implementation Map}
+\label{tab:code_map}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+\textbf{Component} & \textbf{File Path} & \textbf{Class / Script} \\
+\midrule
+Kafka Record Model & \texttt{core/event/} & \texttt{SignalEvent.java} \\
+Active Span Model & \texttt{core/event/} & \texttt{IncompleteEvent.java} \\
+Completed Span Model & \texttt{core/event/} & \texttt{CompletedEvent.java} \\
+Ideal Watermark Base & \texttt{core/watermark/} & \texttt{AbstractSpanningWatermarkGenerator.java} \\
+Proposed Watermark Strategy & \texttt{core/watermark/strategy/} & \texttt{ProposedRmsdAdwin2WatermarkGenerator.java} \\
+Adwin Watermark Strategy & \texttt{core/watermark/strategy/} & \texttt{AdwinWatermarkGenerator.java} \\
+Rmsd Watermark Strategy & \texttt{core/watermark/strategy/} & \texttt{RmsdWatermarkGenerator.java} \\
+Periodic Watermark Strategy & \texttt{core/watermark/strategy/} & \texttt{PeriodicWatermarkGenerator.java} \\
+Kafka Ingestor & \texttt{core/pipeline/} & \texttt{KafkaIngestor.java} \\
+Window Aggregator & \texttt{core/pipeline/} & \texttt{WindowAggregator.java} \\
+Kafka Sink Builder & \texttt{core/pipeline/} & \texttt{KafkaSinkBuilder.java} \\
+Drift Detector & \texttt{core/watermark/} & \texttt{Adwin2.java} \\
+Telemetry Metrics & \texttt{core/metrics/} & \texttt{MetricsCollector.java} \\
+Flink Stream Topology & Root & \texttt{StreamingJob.java} \\
+Benchmarking Suite & Root & \texttt{run\_benchmarks.py} \\
+Anomaly Validator & Root & \texttt{benchmark\_validator.py} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\end{document}

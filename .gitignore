@@ -1,0 +1,56 @@
+# AI tools
+.antigravitycli/
+.agents/
+.codex/
+.gemini/
+.agent/
+
+# Git metadata
+.git/
+
+# IDE
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Java
+classes/
+*.class
+span.jar
+
+# Runtime
+scratch/
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary benchmark outputs
+results/tmp/
+results/intermediate/
+
+# Metrics backups
+results/metrics_backup_*.csv
+#description of the codebase
+explanation/
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+
+# Local AI / helper files
+GEMINI.md
+algorithms.zip
+algorithms/

@@ -1,0 +1,21 @@
+jobmanager.rpc.address: localhost
+jobmanager.rpc.port: 6123
+jobmanager.bind-host: localhost
+jobmanager.memory.process.size: 4096m
+
+taskmanager.bind-host: localhost
+taskmanager.host: localhost
+taskmanager.memory.process.size: 4g
+taskmanager.numberOfTaskSlots: 12
+parallelism.default: 12
+
+rest.address: localhost
+rest.bind-address: 0.0.0.0
+rest.port: 8081
+
+jobmanager.execution.failover-strategy: region
+classloader.resolve-order: child-first
+
+env.java.opts: --add-opens=java.base/sun.net.util=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED
+env.java.opts.jobmanager: --add-opens=java.base/sun.net.util=ALL-UNNAMED
+env.java.opts.taskmanager: --add-opens=java.base/sun.net.util=ALL-UNNAMED

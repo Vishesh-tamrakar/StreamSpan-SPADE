@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Flink Table-3 Evaluation Report</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 1.2cm;
+        }
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: #2d3748;
+            line-height: 1.4;
+            margin: 0;
+            padding: 0;
+            background-color: #ffffff;
+            font-size: 11px;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 0;
+        }
+        h1 {
+            color: #1a365d;
+            border-bottom: 2px solid #2b6cb0;
+            padding-bottom: 6px;
+            font-size: 20px;
+            margin-top: 0;
+            margin-bottom: 12px;
+        }
+        h2 {
+            color: #2c5282;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 4px;
+            margin-top: 24px;
+            margin-bottom: 10px;
+            font-size: 15px;
+            page-break-after: avoid;
+        }
+        h3 {
+            color: #2b6cb0;
+            font-size: 12px;
+            margin-top: 15px;
+            margin-bottom: 6px;
+            page-break-after: avoid;
+        }
+        p {
+            margin-bottom: 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 9.5px;
+            table-layout: auto;
+        }
+        th {
+            background-color: #2b6cb0;
+            color: #ffffff;
+            font-weight: 600;
+            padding: 6px 8px;
+            text-align: left;
+            border: 1px solid #cbd5e0;
+        }
+        td {
+            padding: 6px 8px;
+            border: 1px solid #e2e8f0;
+            word-wrap: break-word;
+        }
+        tr:nth-child(even) {
+            background-color: #f7fafc;
+        }
+        table.exhaustive-table {
+            font-size: 7.2px;
+            width: 100%;
+        }
+        table.exhaustive-table th, table.exhaustive-table td {
+            padding: 3px 2px;
+            word-break: break-all;
+        }
+        .report-image {
+            max-width: 65%;
+            height: auto;
+            display: block;
+            margin: 10px auto 4px auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+        }
+        .image-caption {
+            text-align: center;
+            font-size: 9px;
+            color: #718096;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+        b {
+            color: #2d3748;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Flink Table-3 Parameter Sweep & Quality Evaluation Report</h1>
+<p>This report presents the findings from the comprehensive multi-dimensional parameter sweep evaluating the <b>Naive ADWIN Flink baseline</b> against the <b>Proposed RMSD Flink strategy</b> under identical Kafka/Flink configurations.</p>
+<h2>1. Delay vs. Drop Rate Tradeoffs</h2>
+<p>The following figures visualize the tradeoff curves and Pareto frontiers for both strategies across stable (Scenario A) and unstable (Scenario X) delay conditions.</p>
+<h3>Scenario A: Stable Delay</h3>
+<div style="text-align: center;"><img src="benchmark_plots/delay_vs_drop_scenario_A.png" alt="Delay vs Drop Scenario A" class="report-image" /><div class="image-caption">Delay vs Drop Scenario A</div></div>
+<h3>Scenario X: Unstable Delay Spikes</h3>
+<div style="text-align: center;"><img src="benchmark_plots/delay_vs_drop_scenario_X.png" alt="Delay vs Drop Scenario X" class="report-image" /><div class="image-caption">Delay vs Drop Scenario X</div></div>
+<h2>2. Flink Throughput vs. Drift Detection Frequency</h2>
+<p>The following figures demonstrate the computational overhead of ADWIN2 drift detection on Flink's real-time throughput. Larger ADWIN2 windows lead to search bottlenecks during drift checks.</p>
+<h3>Scenario A</h3>
+<div style="text-align: center;"><img src="benchmark_plots/tput_vs_drift_scenario_A.png" alt="Throughput vs Drift Scenario A" class="report-image" /><div class="image-caption">Throughput vs Drift Scenario A</div></div>
+<h3>Scenario X</h3>
+<div style="text-align: center;"><img src="benchmark_plots/tput_vs_drift_scenario_X.png" alt="Throughput vs Drift Scenario X" class="report-image" /><div class="image-caption">Throughput vs Drift Scenario X</div></div>
+<h2>3. Scientific Verification & Anomaly Audit</h2>
+<p>Analyzed <b>93</b> completed configurations.</p>
+<h3>[WARNING] Found <b>46</b> potential anomalies or edge-case behaviors:</h3>
+<table class="standard-table">
+<thead><tr><th>Strategy</th><th>Scenario</th><th>Delta</th><th>Win</th><th>l_s / l_c</th><th>Tau</th><th>Anomaly Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 19700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>100</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 19700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>100</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 19700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>1000</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 19700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>1000</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 19700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.1</td><td>1000</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>100</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>100</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>1000</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>1000</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.05</td><td>1000</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>100</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>100</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>1000</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>1000</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>A</td><td>0.01</td><td>1000</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>X</td><td>1.0</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Frequent Drifts**</td><td>High drift count of 519 detected across slots. This suggests ADWIN2 is overly sensitive under current settings (e.g. delta=1.0).</td></tr>
+<tr><td>adwin</td><td>X</td><td>1.0</td><td>1000</td><td>1.0/1.0</td><td>0.5</td><td>**Frequent Drifts**</td><td>High drift count of 513 detected across slots. This suggests ADWIN2 is overly sensitive under current settings (e.g. delta=1.0).</td></tr>
+<tr><td>adwin</td><td>X</td><td>1.0</td><td>1000</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>X</td><td>1.0</td><td>1000</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>adwin</td><td>X</td><td>0.1</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Frequent Drifts**</td><td>High drift count of 1079 detected across slots. This suggests ADWIN2 is overly sensitive under current settings (e.g. delta=0.1).</td></tr>
+<tr><td>adwin</td><td>X</td><td>0.01</td><td>1000</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9300 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>1.0/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9350 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>1.0/1.0</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7150 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>1.0/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6250 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>1.0/0.1</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.1) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>1.0/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.1/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.1/0.1</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 8900 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.1) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.1/0.01</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7350 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.01) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.01/1.0</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7850 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=1.0) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.01/0.1</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6900 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.1) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.01/0.1</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6150 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.1) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>100</td><td>0.01/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6300 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.01, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>1.0/1.0</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 6450 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=1.0) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>1.0/0.1</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 8750 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.1) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>1.0/0.01</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.01) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>1.0/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=1.0, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/1.0</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=1.0) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/1.0</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=1.0) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/1.0</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 5600 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=1.0) or incompleteness tau=0.1 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/0.01</td><td>1.0</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 7700 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.01) or incompleteness tau=1.0 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/0.01</td><td>0.5</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9650 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.01) or incompleteness tau=0.5 blocking advancement.</td></tr>
+<tr><td>proposed</td><td>A</td><td>1.0</td><td>1000</td><td>0.1/0.01</td><td>0.1</td><td>**Window Stagnation**</td><td>Zero window fires occurred despite processing 9000 signals. The watermark was completely held back, likely due to overly restrictive lateness gates (l_s=0.1, l_c=0.01) or incompleteness tau=0.1 blocking advancement.</td></tr>
+</tbody></table>
+<h2>4. Pareto Frontier Analysis & Recommendations</h2>
+<h2>Scenario A</h2>
+<h3>Pareto-Optimal Configurations for Proposed RMSD:</h3>
+<table class="standard-table">
+<thead><tr><th>Delta</th><th>Window (ms)</th><th>l_s</th><th>l_c</th><th>tau</th><th>Avg Delay (ms)</th><th>Dropped (%)</th><th>Throughput (sig/s)</th></tr></thead>
+<tbody>
+<tr><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20606</td></tr>
+<tr><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>23260</td></tr>
+<tr><td>1.0</td><td>100</td><td>1.0</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>18899</td></tr>
+<tr><td>1.0</td><td>100</td><td>1.0</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>17863</td></tr>
+<tr><td>1.0</td><td>100</td><td>1.0</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20720</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20278</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>22117</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.1</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>21633</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.01</td><td>1.0</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>19472</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.01</td><td>0.1</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>20073</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.01</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>19537</td></tr>
+<tr><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>21765</td></tr>
+<tr><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>19083</td></tr>
+<tr><td>1.0</td><td>1000</td><td>1.0</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>21329</td></tr>
+<tr><td>1.0</td><td>1000</td><td>1.0</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>23952</td></tr>
+<tr><td>1.0</td><td>1000</td><td>1.0</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20038</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>15488</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>16161</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>17304</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>21724</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>17110</td></tr>
+<tr><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>19367</td></tr>
+</tbody></table>
+<h2>Scenario X</h2>
+<h2>5. Exhaustive Sweep Table (Flink Execution)</h2>
+<table class="exhaustive-table">
+<thead><tr><th>Strategy</th><th>Scenario</th><th>Delta</th><th>Window</th><th>l_s</th><th>l_c</th><th>tau</th><th>Delay (ms)</th><th>Dropped %</th><th>Tput (sig/s)</th><th>Drifts</th><th>Fires</th></tr></thead>
+<tbody>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>372.7</td><td>0.00%</td><td>467</td><td>229</td><td>97</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>398.6</td><td>0.00%</td><td>468</td><td>163</td><td>89</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>397.2</td><td>0.00%</td><td>451</td><td>108</td><td>92</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>101.1</td><td>0.00%</td><td>464</td><td>166</td><td>9</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>236.4</td><td>0.00%</td><td>448</td><td>146</td><td>9</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>1.0</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>250.4</td><td>0.00%</td><td>468</td><td>196</td><td>9</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>477</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>449</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>464</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>460</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>468</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.1</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>210</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>235</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>236</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>231</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>235</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>228</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.05</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>235</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>233</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>233</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>234</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>234</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>231</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>A</td><td>0.01</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>237</td><td>0</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>60.6</td><td>21.05%</td><td>242</td><td>519</td><td>52</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>27.5</td><td>17.42%</td><td>236</td><td>434</td><td>42</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>37.0</td><td>18.41%</td><td>245</td><td>461</td><td>40</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>21.01%</td><td>233</td><td>513</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>18.55%</td><td>238</td><td>441</td><td>0</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>1.0</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>37.8</td><td>18.48%</td><td>240</td><td>407</td><td>11</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>7755.5</td><td>9.85%</td><td>10879</td><td>1079</td><td>2173</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>200.3</td><td>20.41%</td><td>421</td><td>191</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>187.2</td><td>20.15%</td><td>402</td><td>195</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>13.5</td><td>19.98%</td><td>361</td><td>253</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>153.9</td><td>17.59%</td><td>339</td><td>146</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.1</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>306.2</td><td>20.41%</td><td>370</td><td>177</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>225.8</td><td>19.54%</td><td>368</td><td>222</td><td>52</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>184.8</td><td>13.63%</td><td>256</td><td>110</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>199.6</td><td>19.41%</td><td>353</td><td>176</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>199.5</td><td>19.53%</td><td>389</td><td>219</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>400.0</td><td>19.43%</td><td>398</td><td>174</td><td>2</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.05</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>324.9</td><td>17.73%</td><td>241</td><td>107</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>181.8</td><td>18.39%</td><td>414</td><td>182</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>159.9</td><td>18.26%</td><td>409</td><td>147</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>183.5</td><td>16.42%</td><td>354</td><td>114</td><td>48</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>262.9</td><td>18.83%</td><td>421</td><td>180</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>165.9</td><td>19.12%</td><td>412</td><td>135</td><td>12</td></tr>
+<tr><td>ADWIN</td><td>X</td><td>0.01</td><td>1000</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>19.25%</td><td>415</td><td>136</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>1.0</td><td>139.0</td><td>0.00%</td><td>10469</td><td>43</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20606</td><td>51</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>23260</td><td>69</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.1</td><td>1.0</td><td>102.0</td><td>0.00%</td><td>24517</td><td>30</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>18899</td><td>7</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>17863</td><td>78</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.01</td><td>1.0</td><td>117.0</td><td>0.00%</td><td>13352</td><td>74</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20720</td><td>50</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>1.0</td><td>0.01</td><td>0.1</td><td>117.0</td><td>0.00%</td><td>14066</td><td>65</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>1.0</td><td>1.0</td><td>136.0</td><td>0.00%</td><td>16319</td><td>40</td><td>2</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>1.0</td><td>0.5</td><td>122.0</td><td>0.00%</td><td>15888</td><td>9</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>1.0</td><td>0.1</td><td>147.0</td><td>0.00%</td><td>13739</td><td>69</td><td>2</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>1.0</td><td>136.0</td><td>0.00%</td><td>15477</td><td>52</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20278</td><td>45</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>22117</td><td>36</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>21633</td><td>67</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.01</td><td>0.5</td><td>130.0</td><td>0.00%</td><td>16961</td><td>69</td><td>2</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.1</td><td>0.01</td><td>0.1</td><td>134.0</td><td>0.00%</td><td>20004</td><td>61</td><td>2</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>1.0</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>19472</td><td>75</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>1.0</td><td>0.5</td><td>158.0</td><td>0.00%</td><td>13750</td><td>50</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>1.0</td><td>0.1</td><td>152.0</td><td>0.00%</td><td>16584</td><td>61</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.1</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>20073</td><td>45</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.1</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>19537</td><td>24</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.1</td><td>0.1</td><td>141.0</td><td>0.00%</td><td>19207</td><td>66</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>1.0</td><td>150.0</td><td>0.00%</td><td>12505</td><td>63</td><td>3</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>21765</td><td>75</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>100</td><td>0.01</td><td>0.01</td><td>0.1</td><td>138.0</td><td>0.00%</td><td>19049</td><td>54</td><td>2</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>1.0</td><td>49.0</td><td>0.00%</td><td>16458</td><td>37</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.5</td><td>97.0</td><td>0.00%</td><td>14938</td><td>74</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>19083</td><td>52</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.1</td><td>1.0</td><td>61.0</td><td>0.00%</td><td>13071</td><td>73</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.1</td><td>0.5</td><td>55.0</td><td>0.00%</td><td>14865</td><td>77</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>21329</td><td>46</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>23952</td><td>42</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>20038</td><td>63</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>1.0</td><td>0.01</td><td>0.1</td><td>1064.0</td><td>0.00%</td><td>23434</td><td>230</td><td>14</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>15488</td><td>74</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>16161</td><td>73</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>1.0</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>17304</td><td>40</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.1</td><td>1.0</td><td>52.0</td><td>0.00%</td><td>13493</td><td>52</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.5</td><td>74.0</td><td>0.00%</td><td>16368</td><td>77</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.1</td><td>0.1</td><td>76.0</td><td>0.00%</td><td>13315</td><td>69</td><td>1</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>1.0</td><td>0.0</td><td>0.00%</td><td>21724</td><td>57</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>0.5</td><td>0.0</td><td>0.00%</td><td>17110</td><td>58</td><td>0</td></tr>
+<tr><td>PROPOSED</td><td>A</td><td>1.0</td><td>1000</td><td>0.1</td><td>0.01</td><td>0.1</td><td>0.0</td><td>0.00%</td><td>19367</td><td>61</td><td>0</td></tr>
+</tbody></table>
+    </div>
+</body>
+</html>

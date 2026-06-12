@@ -1,0 +1,10 @@
+data:
+  generator:
+    events_per_sec: 10000
+    num_events: 50000
+    scenario: B
+    type: KafkaGen
+kafka:
+  bootstrap_servers:
+  - localhost:9092
+  topic: single-bench-periodic

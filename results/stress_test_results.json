@@ -1,0 +1,32 @@
+[
+  {
+    "cores": 1,
+    "non_flink": 423091.71,
+    "flink": 396716.56,
+    "improvement": -6.23
+  },
+  {
+    "cores": 2,
+    "non_flink": 558825.52,
+    "flink": 745328.6,
+    "improvement": 33.37
+  },
+  {
+    "cores": 4,
+    "non_flink": 640614.02,
+    "flink": 1557675.75,
+    "improvement": 143.15
+  },
+  {
+    "cores": 8,
+    "non_flink": 587604.97,
+    "flink": 2328741.14,
+    "improvement": 296.31
+  },
+  {
+    "cores": 12,
+    "non_flink": 627560.86,
+    "flink": 2553658.66,
+    "improvement": 306.92
+  }
+]
