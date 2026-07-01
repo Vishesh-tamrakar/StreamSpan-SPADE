@@ -1,0 +1,554 @@
+====================================================
+REPOSITORY-SPECIFIC CONSTRAINTS FROM ANALYSIS
+=============================================
+
+The repository analysis identified several critical architectural and correctness issues that MUST be addressed carefully during implementation.
+
+IMPORTANT:
+Fix these issues incrementally WITHOUT breaking the existing Flink pipeline or benchmark flow.
+
+1. ADWIN Frozen Watermark Bug
+
+* The current ADWIN implementation only advances watermarks during drift detection.
+* Watermark progression must be decoupled from drift-trigger logic.
+* Drift detection should update delay budgets and sensitivity only.
+* Watermark progression itself must be continuously evaluated.
+
+2. Event-Time vs Processing-Time Contamination
+
+* The current implementation incorrectly mixes:
+
+  * System.currentTimeMillis()
+  * event timestamps
+  * simulated delays
+* Delay estimation MUST represent simulated network delay, not Flink processing latency.
+* Preserve strict event-time semantics.
+
+3. State Bounding & Memory Safety
+
+* Current active span tracking can grow unbounded if END signals never arrive.
+* Implement bounded state management and cleanup policies.
+* Prefer TTL or expiration-based cleanup for orphaned spans.
+
+4. Preserve Existing Working Pipeline
+   The following components are considered stable and should be preserved wherever possible:
+
+* Kafka ingestion topology
+* span-events topic
+* span-output topic
+* StreamingJob.java pipeline
+* Tumbling event-time windows
+* Python data generator framework
+* Existing benchmark execution flow
+* Existing configuration system
+
+5. Incremental Refactoring Only
+   Do NOT perform a full repository rewrite.
+
+Implementation must proceed incrementally in phases:
+
+* schema unification
+* structural watermark correctness
+* RMSD implementation
+* ADWIN2 implementation
+* gating logic
+* metrics
+* benchmark automation
+
+6. Benchmark Fairness
+   All watermark strategies MUST:
+
+* operate on identical workloads
+* use identical event streams
+* use identical delay distributions
+* expose comparable metrics
+* preserve equivalent window semantics
+
+7. Flink State & Fault Tolerance
+   Where appropriate:
+
+* prefer Flink-managed state over unmanaged Java collections
+* ensure checkpoint compatibility
+* avoid unsafe unbounded in-memory state
+* preserve deterministic watermark behavior after recovery
+
+8. Existing RMSD + EMA Strategy
+   The current RMSD + EMA implementation should remain available as a separate benchmark strategy.
+
+The repository must ultimately support benchmarking among:
+
+* Periodic Watermark
+* Existing ADWIN Watermark
+* Existing RMSD + EMA Watermark
+* New RMSD + ADWIN2 + Incompleteness-aware Watermark
+
+You are acting as a senior distributed-stream-processing researcher and Flink systems engineer.
+
+I have uploaded:
+
+* a research paper draft (.tex + .pdf),
+* a codebase analysis markdown,
+* and the current Java/Flink + Kafka implementation zip.
+
+Your task is to transform the current prototype into a research-grade experimental framework that faithfully implements the algorithms and equations described in the paper.
+
+IMPORTANT:
+Do NOT redesign the whole system unnecessarily.
+Preserve the existing architecture wherever possible.
+Focus on correctness, modularity, reproducibility, benchmarking capability, and alignment with the paper.
+
+====================================================
+PRIMARY OBJECTIVE
+=================
+
+Implement and refactor the codebase so that it exactly supports the watermarking framework proposed in the paper:
+
+“RMSD-based Adaptive Watermarks for Bi-signal Spanning Event Streams”
+
+The implementation must support and benchmark ALL THREE strategies:
+
+1. Periodic static watermark
+2. Traditional ADWIN-based adaptive watermark
+3. Proposed RMSD + ADWIN2 spanning-event watermark
+
+The final system must enable controlled experimental comparison between these strategies.
+
+====================================================
+IMPORTANT RESEARCH REQUIREMENTS
+===============================
+
+The implementation MUST follow the paper equations and logic exactly.
+
+Key paper concepts include:
+
+1. Spanning events:
+
+   * Each logical event has START and END endpoints.
+   * Events may remain incomplete temporarily.
+   * Event-time correctness matters.
+
+2. Completed and incomplete sets:
+
+   * C(tp)
+   * U(tp)
+
+3. Structural watermark:
+   W*(tp) = min(ECmax(tp), SUmin(tp))
+
+4. Delay-aware reference:
+   Wdelay(tp) = W*(tp) - m_hat(tp)
+
+5. RMSD observations:
+   a) RMSDstart_i
+   b) RMSDspan_i
+
+6. Unified RMSD stream:
+   zj ∈ {RMSDstart_i, RMSDspan_i}
+
+7. Warmup-based normalization:
+   xj = min(1, zj / (mR + epsilon))
+
+8. Average normalized delay budget:
+   d(tp)
+
+9. Incomplete-event ratio:
+   rho(tp)
+
+10. Two separate late ratios:
+
+* LateRatioStart
+* LateRatioSpan
+
+11. ADWIN2-based drift detection
+
+12. Monotone adaptive watermark:
+    W(tp) = Wprev + (1 - d(tp)) * (W*(tp) - Wprev)
+
+13. Explicit monotonicity enforcement.
+
+====================================================
+VERY IMPORTANT IMPLEMENTATION RULES
+===================================
+
+1. DO NOT approximate the equations unless explicitly necessary.
+
+2. Clearly map every paper equation to actual code.
+
+3. Add equation references in comments where appropriate.
+
+4. Maintain strict separation between:
+
+   * point-event logic
+   * spanning-event logic
+   * RMSD logic
+   * ADWIN logic
+   * watermark emission logic
+   * metrics collection
+
+5. The implementation must become benchmark-friendly and reproducible.
+
+====================================================
+REFACTORING REQUIREMENTS
+========================
+
+Refactor the project into clean modules.
+
+Suggested structure:
+
+watermark/
+periodic/
+adwin/
+rmsd/
+
+metrics/
+latency/
+lateness/
+throughput/
+completeness/
+
+simulation/
+generators/
+distributions/
+scenarios/
+
+benchmark/
+runners/
+experiment_configs/
+exporters/
+
+core/
+event/
+state/
+rmsd/
+windows/
+
+====================================================
+IMPLEMENTATION TASKS
+====================
+
+TASK 1 — EVENT MODEL REFACTOR
+
+Create explicit models for:
+
+* StartEvent
+* EndEvent
+* SpanningEvent
+* CompletedEvent
+* IncompleteEvent
+
+Track:
+
+* start event time
+* end event time
+* processing timestamps
+* arrival timestamps
+* delays
+* watermark state
+
+====================================================
+TASK 2 — STRUCTURAL WATERMARK IMPLEMENTATION
+
+Implement exact computation of:
+
+* ECmax(tp)
+* SUmin(tp)
+* W*(tp)
+
+Ensure:
+
+* incomplete events constrain progression
+* monotonicity is enforced
+* edge cases handled correctly
+
+====================================================
+TASK 3 — RMSD IMPLEMENTATION
+
+Implement BOTH:
+
+A. Start-point RMSD
+B. Full trajectory RMSD
+
+Implement the exact continuous RMSD equation from the paper.
+
+Avoid simplified heuristics unless mathematically equivalent.
+
+====================================================
+TASK 4 — ADWIN2 IMPLEMENTATION
+
+IMPORTANT:
+ADWIN2 implementation must expose internal statistics for benchmarking:
+- active window size
+- bucket counts
+- drift frequency
+- bucket compression frequency
+- estimated means before/after cuts
+
+Implement proper ADWIN2 with:
+	
+* exponential histogram buckets
+* bucket compression
+* drift checks at bucket borders
+* configurable delta
+
+Do NOT implement naive ADWIN.
+
+The implementation must resemble the algorithm described in the paper.
+
+====================================================
+TASK 5 — NORMALIZATION PIPELINE
+
+Implement:
+
+* warmup phase
+* mR estimation
+* normalized RMSD observations
+* chunk-level averaging d(tp)
+
+Warmup should:
+
+* suppress watermark emission
+* initialize RMSD scale robustly
+
+====================================================
+TASK 6 — LATE EVENT ACCOUNTING
+
+Implement TWO SEPARATE late metrics:
+
+1. incomplete-start lateness
+2. completed-span lateness
+
+Use the exact paper definitions.
+
+Do not merge them into one metric.
+
+====================================================
+TASK 7 — WATERMARK EMISSION GATING
+
+Implement all gating conditions:
+
+Emit watermark ONLY if:
+
+* drift detected
+* rho(tp) <= tau
+* LateRatioStart < ls
+* LateRatioSpan < lc
+
+Otherwise:
+
+* update RMSD scale
+* reduce sensitivity
+* suppress watermark emission
+
+====================================================
+TASK 8 — BENCHMARKING FRAMEWORK
+
+Create a proper experimental framework.
+
+The system must support experiments over:
+
+* varying delay distributions
+* varying out-of-order rates
+* varying span durations
+* varying network congestion
+* varying incomplete-event ratios
+* varying drift patterns
+
+====================================================
+TASK 9 — METRICS COLLECTION
+
+Collect and export:
+
+1. watermark lag
+2. event-time latency
+3. processing latency
+4. late-event percentage
+5. dropped events
+6. throughput
+7. watermark emission frequency
+8. drift detection frequency
+9. average watermark advancement
+10. state size
+11. incomplete-event ratio over time
+12. RMSD statistics
+13. ADWIN window statistics
+14. watermark stagnation duration
+15. open/incomplete span count over time
+16. late START vs late END distributions
+17. watermark rollback prevention count
+
+Export:
+
+* CSV
+* JSON
+* optional plots
+
+====================================================
+TASK 10 — EXPERIMENT AUTOMATION
+
+Implement experiment runners that can execute:
+
+* baseline periodic experiments
+* ADWIN experiments
+* RMSD experiments
+
+using multiple parameter sweeps.
+
+Example:
+
+* delay budgets
+* delta
+* tau
+* ls
+* lc
+* warmup count
+* emission frequency
+* congestion patterns
+
+====================================================
+TASK 11 — REPRODUCIBILITY
+
+Ensure:
+
+* deterministic seeds
+* config-driven experiments
+* identical workloads across strategies
+* isolated runs
+* reusable datasets
+
+====================================================
+TASK 12 — EVALUATION SUPPORT
+
+Add utilities to compute:
+
+* average lateness
+* precision/recall-like watermark quality metrics
+* tradeoff curves
+* latency vs correctness graphs
+* sensitivity analysis
+
+====================================================
+TASK 13 — PAPER ALIGNMENT CHECK
+
+At the end:
+
+Generate a detailed mapping:
+
+PAPER EQUATION / CONCEPT
+→ IMPLEMENTED FILE
+→ CLASS
+→ METHOD
+
+Also identify:
+
+* unimplemented parts
+* approximations
+* assumptions
+* deviations from paper
+
+====================================================
+IMPORTANT ENGINEERING REQUIREMENTS
+==================================
+
+1. Keep complexity reasonable:
+
+   * avoid unnecessary O(n)
+   * prefer streaming/incremental computation
+
+2. Preserve Flink event-time semantics.
+
+3. Ensure watermark monotonicity always holds.
+
+4. Handle edge cases:
+
+   * empty completed set
+   * empty incomplete set
+   * zero normalization scale
+   * negative timestamps
+   * bursty delays
+   * large open-event counts
+
+5. Add extensive logging and metrics hooks.
+
+====================================================
+EXPECTED OUTPUT
+===============
+
+Provide:
+
+1. Refactored project structure
+2. Implemented algorithms
+3. Benchmarking framework
+4. Configurable experiments
+5. Metrics exporters
+6. Experiment scripts
+7. Documentation
+8. Mapping from paper → code
+9. List of assumptions
+10. Suggested evaluation plan
+
+Work incrementally and explain every major architectural decision before modifying critical logic.
+
+DO NOT silently simplify mathematical logic from the paper.
+
+If any equation, algorithm, or theoretical construct cannot be implemented exactly,
+explicitly document:
+- why,
+- what approximation was used,
+- computational tradeoffs,
+- and expected behavioral differences.
+
+IMPLEMENTATION EXECUTION STRATEGY
+
+Do NOT attempt to implement the entire framework in one pass.
+
+Proceed incrementally and wait for confirmation after each phase.
+
+Suggested execution order:
+
+Phase 1:
+
+* schema unification
+* event model refactor
+* delay tracking correction
+* structural watermark correctness fixes
+
+Phase 2:
+
+* RMSD observation implementation
+* normalization pipeline
+* monotonic watermark progression
+
+Phase 3:
+
+* ADWIN2 implementation
+* bucket compression
+* drift detection correctness
+
+Phase 4:
+
+* incompleteness gating
+* late-ratio logic
+* sensitivity adaptation
+
+Phase 5:
+
+* metrics instrumentation
+* benchmarking hooks
+* reproducibility support
+
+Phase 6:
+
+* experiment automation
+* exporters
+* evaluation tooling
+
+After each phase:
+
+* explain architectural decisions
+* summarize code changes
+* identify assumptions
+* describe remaining gaps
+* provide validation/testing strategy
+
+Do NOT continue automatically into the next phase without review.
+

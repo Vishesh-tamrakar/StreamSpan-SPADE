@@ -1,0 +1,57 @@
+# Local editor / agent state
+.vscode/
+.agents/
+.codex/
+.antigravitycli/
+# Java build output
+classes/
+*.class
+span.jar
+# Python caches
+__pycache__/
+*/__pycache__/
+*.py[cod]
+# Runtime logs, crash dumps, and one-off console output
+*.log
+hs_err_pid*.log
+output.txt
+monitor.log
+# Benchmark metrics and raw generated run outputs
+metrics_log.csv
+metrics_backup_*.csv
+benchmark_metadata/
+stress_test_results.json
+table3_intermediate_results.json
+table3_sweep_results.json
+# Generated benchmark datasets; keep checked-in datasets/v1..v3
+datasets/benchmark_runs/
+# Scratch area: keep helper scripts and report-level outputs only.
+scratch/**
+!scratch/
+!scratch/**/
+!scratch/*.py
+!scratch/**/*.pdf
+!scratch/analysis/
+!scratch/analysis/*.md
+!scratch/analysis/*.csv
+!scratch/analysis/*.png
+!scratch/*_sweep/
+!scratch/*_sweep/*.pdf
+!scratch/*_sweep/results*.json
+!scratch/*_sweep/results*.md
+!scratch/*_table/
+!scratch/*_table/*.pdf
+!scratch/*_table/results*.json
+!scratch/*_table/results*.md
+# LaTeX/editor build byproducts; keep .tex, .bib, .sty, and final PDFs.
+*.aux
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+# Downloaded/generated LaTeX package source; root .sty files are enough.
+algorithms/
+algorithms.zip

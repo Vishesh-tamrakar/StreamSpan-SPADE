@@ -1,0 +1,162 @@
+[
+  {
+    "ram": "8g",
+    "cores": 1,
+    "naive_standalone": 558640.97,
+    "proposed_standalone": 593873.14,
+    "naive_flink": 508099.65,
+    "proposed_flink": 374206.14
+  },
+  {
+    "ram": "8g",
+    "cores": 2,
+    "naive_standalone": 899034.82,
+    "proposed_standalone": 681932.16,
+    "naive_flink": 1018950.59,
+    "proposed_flink": 816446.2
+  },
+  {
+    "ram": "8g",
+    "cores": 4,
+    "naive_standalone": 990535.8,
+    "proposed_standalone": 695493.32,
+    "naive_flink": 1853902.36,
+    "proposed_flink": 1648438.64
+  },
+  {
+    "ram": "8g",
+    "cores": 8,
+    "naive_standalone": 1047775.44,
+    "proposed_standalone": 642479.1,
+    "naive_flink": 2361154.39,
+    "proposed_flink": 2085816.08
+  },
+  {
+    "ram": "8g",
+    "cores": 12,
+    "naive_standalone": 1063070.21,
+    "proposed_standalone": 625372.02,
+    "naive_flink": 2195828.39,
+    "proposed_flink": 2554513.86
+  },
+  {
+    "ram": "16g",
+    "cores": 1,
+    "naive_standalone": 552675.75,
+    "proposed_standalone": 571779.81,
+    "naive_flink": 497688.34,
+    "proposed_flink": 372012.9
+  },
+  {
+    "ram": "16g",
+    "cores": 2,
+    "naive_standalone": 1001315.61,
+    "proposed_standalone": 656030.87,
+    "naive_flink": 954655.43,
+    "proposed_flink": 841040.87
+  },
+  {
+    "ram": "16g",
+    "cores": 4,
+    "naive_standalone": 1124437.7,
+    "proposed_standalone": 689079.04,
+    "naive_flink": 2005476.71,
+    "proposed_flink": 1676067.49
+  },
+  {
+    "ram": "16g",
+    "cores": 8,
+    "naive_standalone": 1016228.74,
+    "proposed_standalone": 637859.15,
+    "naive_flink": 2153726.25,
+    "proposed_flink": 2561508.98
+  },
+  {
+    "ram": "16g",
+    "cores": 12,
+    "naive_standalone": 991504.79,
+    "proposed_standalone": 683265.98,
+    "naive_flink": 2432764.59,
+    "proposed_flink": 2515857.23
+  },
+  {
+    "ram": "32g",
+    "cores": 1,
+    "naive_standalone": 671911.94,
+    "proposed_standalone": 476601.83,
+    "naive_flink": 509421.28,
+    "proposed_flink": 382944.07
+  },
+  {
+    "ram": "32g",
+    "cores": 2,
+    "naive_standalone": 858521.34,
+    "proposed_standalone": 687509.64,
+    "naive_flink": 888736.28,
+    "proposed_flink": 810884.55
+  },
+  {
+    "ram": "32g",
+    "cores": 4,
+    "naive_standalone": 1023978.83,
+    "proposed_standalone": 652820.73,
+    "naive_flink": 1470528.84,
+    "proposed_flink": 1579761.58
+  },
+  {
+    "ram": "32g",
+    "cores": 8,
+    "naive_standalone": 1012896.18,
+    "proposed_standalone": 606085.23,
+    "naive_flink": 1867716.62,
+    "proposed_flink": 1956923.34
+  },
+  {
+    "ram": "32g",
+    "cores": 12,
+    "naive_standalone": 987802.36,
+    "proposed_standalone": 616051.23,
+    "naive_flink": 1931808.58,
+    "proposed_flink": 2023127.25
+  },
+  {
+    "ram": "64g",
+    "cores": 1,
+    "naive_standalone": 662865.24,
+    "proposed_standalone": 474142.92,
+    "naive_flink": 490448.37,
+    "proposed_flink": 370756.02
+  },
+  {
+    "ram": "64g",
+    "cores": 2,
+    "naive_standalone": 905780.23,
+    "proposed_standalone": 585680.07,
+    "naive_flink": 1017034.83,
+    "proposed_flink": 796260.67
+  },
+  {
+    "ram": "64g",
+    "cores": 4,
+    "naive_standalone": 976561.16,
+    "proposed_standalone": 696251.14,
+    "naive_flink": 1558484.31,
+    "proposed_flink": 1370110.78
+  },
+  {
+    "ram": "64g",
+    "cores": 8,
+    "naive_standalone": 1008972.11,
+    "proposed_standalone": 698685.61,
+    "naive_flink": 1858097.99,
+    "proposed_flink": 2078131.38
+  },
+  {
+    "ram": "64g",
+    "cores": 12,
+    "naive_standalone": 1030749.02,
+    "proposed_standalone": 690301.22,
+    "naive_flink": 1983236.26,
+    "proposed_flink": 2101901.25
+  }
+]
