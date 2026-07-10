@@ -3,8 +3,11 @@ import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -26,9 +29,15 @@ RESULTS_MD = OUT_DIR / "results_table.md"
 SUMMARY_MD = OUT_DIR / "results_summary.md"
 RESULTS_PDF = OUT_DIR / PDF_BASENAME
 KAFKA_TOPICS = "/tmp/kafka_2.13-3.9.1/bin/kafka-topics.sh"
+KAFKA_DELETE_RECORDS = "/tmp/kafka_2.13-3.9.1/bin/kafka-delete-records.sh"
+KAFKA_GET_OFFSETS = "/tmp/kafka_2.13-3.9.1/bin/kafka-get-offsets.sh"
 FLINK = "/opt/flink/bin/flink"
-FLINK_CONF_DIR = str(BASE / "flink_conf")
+TASKMANAGER = "/opt/flink/bin/taskmanager.sh"
+FLINK_CONF_DIR = os.environ.get("FLINK_CONF_DIR", str(BASE / "flink_conf"))
 FLINK_LOG_DIR = "/tmp/flink-log"
+KAFKA_ADMIN_TIMEOUT = int(os.environ.get("KAFKA_ADMIN_TIMEOUT", "180"))
+CLEAN_RUN_DIRS = os.environ.get("TABLE3_KEEP_RUN_DIRS", "0").strip().lower() not in {"1", "true", "yes"}
+TASKMANAGER_RESTART_EVERY = int(os.environ.get("TABLE3_TASKMANAGER_RESTART_EVERY", "10"))
 DATASET_VERSIONS = [
     s.strip().lower()
     for s in os.environ.get("DATASET_VERSIONS", os.environ.get("DATASET_VERSION", "v1")).split(",")
@@ -36,7 +45,7 @@ DATASET_VERSIONS = [
 ]
 REPLAY_SCRIPT = BASE / "replay_dataset_to_kafka.py"
 
-PARTITIONS = 12
+PARTITIONS = 10
 DELTA = "1"
 DELTA_DELTAS = ["1", "0.1", "0.01"]
 THRESHOLDS = ["1", "0.1", "0.01"]
@@ -44,6 +53,8 @@ TAUS = ["1", "0.5", "0.1"]
 WINDOWS = [100, 1000]
 SCENARIOS = [s.strip().upper() for s in os.environ.get("TABLE3_SCENARIOS", "A,X").split(",") if s.strip()]
 STRATEGIES = [s.strip().lower() for s in os.environ.get("TABLE3_STRATEGIES", "adwin,proposed").split(",") if s.strip()]
+EXPECTED_SIGNAL_COUNTS = {}
+KNOWN_TOPICS = set()
 
 if any(version not in {"v1", "v2", "v3"} for version in DATASET_VERSIONS):
     raise ValueError("DATASET_VERSIONS/DATASET_VERSION must contain only: v1, v2, v3")
@@ -96,6 +107,79 @@ def active_job_ids():
     return ids
 
 
+def rest_json(path, timeout=2):
+    with urllib.request.urlopen(f"http://127.0.0.1:8081{path}", timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def available_task_slots():
+    try:
+        payload = rest_json("/taskmanagers")
+    except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        return 0
+    return sum(int(tm.get("slotsNumber", 0)) for tm in payload.get("taskmanagers", []))
+
+
+def wait_for_taskmanager_slots(timeout=90):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        slots = available_task_slots()
+        if slots >= PARTITIONS:
+            return slots
+        time.sleep(1)
+    raise RuntimeError(f"Timed out waiting for {PARTITIONS} Flink task slots")
+
+
+def taskmanager_pids():
+    res = run_cmd(["jps", "-l"], timeout=8)
+    pids = []
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == "org.apache.flink.runtime.taskexecutor.TaskManagerRunner":
+            pids.append(parts[0])
+    return pids
+
+
+def stop_taskmanagers():
+    for pid in taskmanager_pids():
+        run_cmd(["kill", pid], timeout=10)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        if not taskmanager_pids():
+            return
+        time.sleep(0.5)
+
+
+def start_taskmanager_foreground():
+    env = os.environ.copy()
+    env["FLINK_CONF_DIR"] = FLINK_CONF_DIR
+    env["FLINK_LOG_DIR"] = FLINK_LOG_DIR
+    log_path = OUT_DIR / "taskmanager-restarts.log"
+    log = log_path.open("ab", buffering=0)
+    subprocess.Popen(
+        [TASKMANAGER, "start-foreground"],
+        cwd=str(BASE),
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+
+def restart_taskmanager():
+    print(
+        f"\n[HARNESS] Restarting TaskManager to release session-cluster metaspace; "
+        f"waiting for {PARTITIONS} slots.",
+        flush=True,
+    )
+    stop_taskmanagers()
+    time.sleep(3)
+    start_taskmanager_foreground()
+    slots = wait_for_taskmanager_slots()
+    print(f"[HARNESS] TaskManager ready with {slots} slots.\n", flush=True)
+
+
 def cancel_jobs(job_id=None):
     job_ids = [job_id] if job_id else active_job_ids()
     for job_id in job_ids:
@@ -108,13 +192,25 @@ def cancel_jobs(job_id=None):
 
 
 def list_topics():
-    return run_cmd([KAFKA_TOPICS, "--bootstrap-server", "localhost:9092", "--list"], timeout=45).stdout.splitlines()
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            return run_cmd(
+                [KAFKA_TOPICS, "--bootstrap-server", "localhost:9092", "--list"],
+                timeout=KAFKA_ADMIN_TIMEOUT,
+                check=True,
+            ).stdout.splitlines()
+        except (subprocess.TimeoutExpired, RuntimeError) as exc:
+            last_error = exc
+            print(f"    !! kafka topic list failed (attempt {attempt}/3): {exc}", flush=True)
+            time.sleep(5 * attempt)
+    raise last_error
 
 
 def delete_topic(topic):
     if topic in list_topics():
-        run_cmd([KAFKA_TOPICS, "--bootstrap-server", "localhost:9092", "--delete", "--topic", topic], timeout=45)
-        deadline = time.time() + 30
+        run_cmd([KAFKA_TOPICS, "--bootstrap-server", "localhost:9092", "--delete", "--topic", topic], timeout=KAFKA_ADMIN_TIMEOUT)
+        deadline = time.time() + KAFKA_ADMIN_TIMEOUT
         while time.time() < deadline and topic in list_topics():
             time.sleep(0.5)
 
@@ -134,13 +230,94 @@ def create_topic(topic):
             "--replication-factor",
             "1",
         ],
-        timeout=45,
+        timeout=KAFKA_ADMIN_TIMEOUT,
+        check=True,
+    )
+
+
+def ensure_topic(topic):
+    if topic in KNOWN_TOPICS:
+        return
+    if topic in list_topics():
+        KNOWN_TOPICS.add(topic)
+        return
+    run_cmd(
+        [
+            KAFKA_TOPICS,
+            "--bootstrap-server",
+            "localhost:9092",
+            "--create",
+            "--topic",
+            topic,
+            "--partitions",
+            str(PARTITIONS),
+            "--replication-factor",
+            "1",
+        ],
+        timeout=KAFKA_ADMIN_TIMEOUT,
+        check=True,
+    )
+    KNOWN_TOPICS.add(topic)
+
+
+def topic_end_offsets(topic):
+    res = run_cmd(
+        [
+            KAFKA_GET_OFFSETS,
+            "--bootstrap-server",
+            "localhost:9092",
+            "--topic",
+            topic,
+        ],
+        timeout=KAFKA_ADMIN_TIMEOUT,
+        check=True,
+    )
+    offsets = {}
+    for line in res.stdout.splitlines():
+        parts = line.strip().split(":")
+        if len(parts) != 3 or parts[0] != topic:
+            continue
+        offsets[int(parts[1])] = int(parts[2])
+    for partition in range(PARTITIONS):
+        offsets.setdefault(partition, 0)
+    return offsets
+
+
+def clear_topic(topic):
+    ensure_topic(topic)
+    offsets = topic_end_offsets(topic)
+    offsets_path = OUT_DIR / f"{topic}-delete-records.json"
+    payload = {
+        "partitions": [
+            {"topic": topic, "partition": partition, "offset": offset}
+            for partition, offset in sorted(offsets.items())
+        ],
+        "version": 1,
+    }
+    offsets_path.write_text(json.dumps(payload))
+    run_cmd(
+        [
+            KAFKA_DELETE_RECORDS,
+            "--bootstrap-server",
+            "localhost:9092",
+            "--offset-json-file",
+            str(offsets_path),
+        ],
+        timeout=KAFKA_ADMIN_TIMEOUT,
         check=True,
     )
 
 
 def dataset_csv(dataset_version, scenario):
     return BASE / "datasets" / dataset_version / f"dataset_{scenario}.csv"
+
+
+def expected_signal_count(dataset_version, scenario):
+    key = (dataset_version, scenario)
+    if key not in EXPECTED_SIGNAL_COUNTS:
+        with dataset_csv(dataset_version, scenario).open() as f:
+            EXPECTED_SIGNAL_COUNTS[key] = max(sum(1 for _ in f) - 1, 0)
+    return EXPECTED_SIGNAL_COUNTS[key]
 
 
 def replay_dataset(dataset_version, scenario, topic):
@@ -252,10 +429,15 @@ def to_float(row, key):
 def parse_metrics(metrics_path, run_id, row_meta):
     status_rows = []
     window_delays = []
+    completion_rows_by_marker = {}
     with metrics_path.open() as f:
         reader = csv.DictReader(f)
         for row in reader:
             if row.get("run_id") != run_id:
+                continue
+            if row.get("strategy") == "RUN_COMPLETE":
+                marker_id = row.get("topic") or f"unknown-{len(completion_rows_by_marker)}"
+                completion_rows_by_marker[marker_id] = row
                 continue
             if row.get("strategy", "").endswith("-window"):
                 window_delays.append(to_float(row, "avg_window_delay"))
@@ -279,6 +461,11 @@ def parse_metrics(metrics_path, run_id, row_meta):
     dropped = sum(to_int(row, "dropped_events") for row in final_rows)
     drift = sum(to_int(row, "drift_count") for row in final_rows)
     throughputs = [to_float(row, "throughput") for row in status_rows if to_float(row, "throughput") > 0]
+    metric_rows = list(completion_rows_by_marker.values()) or final_rows
+    long_span_blocks = sum(to_int(row, "long_span_drift_block_count") for row in metric_rows)
+    long_span_passes = sum(to_int(row, "long_span_drift_pass_count") for row in metric_rows)
+    long_span_total = long_span_blocks + long_span_passes
+    long_span_block_rate = (long_span_blocks / long_span_total) if long_span_total else 0.0
 
     return {
         **row_meta,
@@ -291,16 +478,51 @@ def parse_metrics(metrics_path, run_id, row_meta):
         "metrics_path": str(metrics_path),
         "status_rows": len(status_rows),
         "window_fires": len(window_delays),
+        "LongSpanBlocks": long_span_blocks,
+        "LongSpanPasses": long_span_passes,
+        "LongSpanBlockRate": long_span_block_rate,
     }
 
 
+def completion_processed(metrics_path, run_id):
+    if not metrics_path.exists():
+        return 0
+    completions = {}
+    with metrics_path.open() as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row.get("run_id") != run_id or row.get("strategy") != "RUN_COMPLETE":
+                continue
+            marker_id = row.get("topic") or f"unknown-{len(completions)}"
+            completions[marker_id] = max(
+                completions.get(marker_id, 0),
+                to_int(row, "total_processed_events"),
+            )
+    return sum(completions.values())
+
+
+def wait_for_run_complete(metrics_path, run_id, expected_signals):
+    deadline = time.time() + 90
+    last_seen = 0
+    while time.time() < deadline:
+        processed = completion_processed(metrics_path, run_id)
+        last_seen = max(last_seen, processed)
+        if processed >= expected_signals:
+            return
+        time.sleep(0.25)
+    raise RuntimeError(
+        f"{run_id}: timed out waiting for RUN_COMPLETE markers "
+        f"({last_seen}/{expected_signals} signals)"
+    )
+
+
 def format_table(rows):
-    header = "| Dataset | Strategy | Scen. | Win | ∆δ | l | ls | le | τ | Processed | Drop % | Tput | Delay | Drift |"
-    sep = "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+    header = "| Dataset | Strategy | Scen. | Win | ∆δ | l | ls | le | τ | Processed | Drop % | Tput | Delay | Drift | LS Block | LS Pass | LS Block Rate |"
+    sep = "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
     lines = [header, sep]
     for row in rows:
         lines.append(
-            "| {} | {} | {} | {} | {:.2g} | {} | {} | {} | {} | {} | {:.3f} | {:.0f} | {:.1f} | {} |".format(
+            "| {} | {} | {} | {} | {:.2g} | {} | {} | {} | {} | {} | {:.3f} | {:.0f} | {:.1f} | {} | {} | {} | {:.3f} |".format(
                 row["Dataset"],
                 row["Strategy"],
                 row["Scen."],
@@ -315,6 +537,9 @@ def format_table(rows):
                 row["Tput"],
                 row["Delay"],
                 row["Drift"],
+                row.get("LongSpanBlocks", 0),
+                row.get("LongSpanPasses", 0),
+                row.get("LongSpanBlockRate", 0.0),
             )
         )
     return "\n".join(lines) + "\n"
@@ -330,19 +555,20 @@ def param_summary(row):
 def group_rows(rows):
     grouped = {}
     for row in rows:
-        key = (row["Dataset"], row["Scen."], row["Strategy"])
+        key = (row["Dataset"], row["Scen."], row["Strategy"], row["Win"])
         grouped.setdefault(key, []).append(row)
     return grouped
 
 
 def best_rows_summary(rows):
     summary = []
-    for (dataset, scenario, strategy), group in sorted(group_rows(rows).items()):
+    for (dataset, scenario, strategy, window), group in sorted(group_rows(rows).items()):
         min_drop = min(group, key=lambda r: (r["Drop %"], r["Delay"], r["run_id"]))
         min_delay = min(group, key=lambda r: (r["Delay"], r["Drop %"], r["run_id"]))
         summary.append({
             "Dataset": f"{dataset}/{scenario}",
             "Strategy": strategy,
+            "Win": window,
             "Runs": len(group),
             "Min Drop %": min_drop["Drop %"],
             "Min Drop Params": param_summary(min_drop),
@@ -354,14 +580,18 @@ def best_rows_summary(rows):
 
 def final_summary(rows):
     summary = []
-    for (dataset, scenario, strategy), group in sorted(group_rows(rows).items()):
+    for (dataset, scenario, strategy, window), group in sorted(group_rows(rows).items()):
         avg_drop = sum(row["Drop %"] for row in group) / len(group)
         avg_delay = sum(row["Delay"] for row in group) / len(group)
+        avg_long_span_blocks = sum(row.get("LongSpanBlocks", 0) for row in group) / len(group)
+        avg_long_span_passes = sum(row.get("LongSpanPasses", 0) for row in group) / len(group)
+        avg_long_span_block_rate = sum(row.get("LongSpanBlockRate", 0.0) for row in group) / len(group)
         min_drop = min(group, key=lambda r: (r["Drop %"], r["Delay"], r["run_id"]))
         min_delay = min(group, key=lambda r: (r["Delay"], r["Drop %"], r["run_id"]))
         summary.append({
             "Dataset": f"{dataset}/{scenario}",
             "Strategy": strategy,
+            "Win": window,
             "Runs": len(group),
             "Avg Drop %": avg_drop,
             "Min Drop %": min_drop["Drop %"],
@@ -369,18 +599,21 @@ def final_summary(rows):
             "Avg Delay": avg_delay,
             "Min Delay": min_delay["Delay"],
             "Min Delay Params": param_summary(min_delay),
+            "Avg LS Block": avg_long_span_blocks,
+            "Avg LS Pass": avg_long_span_passes,
+            "Avg LS Block Rate": avg_long_span_block_rate,
         })
     return summary
 
 
 def format_progress_summary(rows):
     lines = [
-        "| Dataset | Strategy | Runs | Min Drop % | Params for Min Drop % | Min Window Delay | Params for Min Window Delay |",
-        "|---|---|---:|---:|---|---:|---|",
+        "| Dataset | Strategy | Win | Runs | Min Drop % | Params for Min Drop % | Min Window Delay | Params for Min Window Delay |",
+        "|---|---|---:|---:|---:|---|---:|---|",
     ]
     for row in best_rows_summary(rows):
         lines.append(
-            "| {Dataset} | {Strategy} | {Runs} | {drop:.3f} | {drop_params} | {delay:.1f} | {delay_params} |".format(
+            "| {Dataset} | {Strategy} | {Win} | {Runs} | {drop:.3f} | {drop_params} | {delay:.1f} | {delay_params} |".format(
                 **row,
                 drop=row["Min Drop %"],
                 drop_params=row["Min Drop Params"],
@@ -393,12 +626,12 @@ def format_progress_summary(rows):
 
 def format_final_summary(rows):
     lines = [
-        "| Dataset | Strategy | Runs | Avg Drop % | Min Drop % | Params for Min Drop % | Avg Window Delay | Min Window Delay | Params for Min Window Delay |",
-        "|---|---|---:|---:|---:|---|---:|---:|---|",
+        "| Dataset | Strategy | Win | Runs | Avg Drop % | Min Drop % | Params for Min Drop % | Avg Window Delay | Min Window Delay | Params for Min Window Delay | Avg LS Block | Avg LS Pass | Avg LS Block Rate |",
+        "|---|---|---:|---:|---:|---:|---|---:|---:|---|---:|---:|---:|",
     ]
     for row in final_summary(rows):
         lines.append(
-            "| {Dataset} | {Strategy} | {Runs} | {avg_drop:.3f} | {min_drop:.3f} | {drop_params} | {avg_delay:.1f} | {min_delay:.1f} | {delay_params} |".format(
+            "| {Dataset} | {Strategy} | {Win} | {Runs} | {avg_drop:.3f} | {min_drop:.3f} | {drop_params} | {avg_delay:.1f} | {min_delay:.1f} | {delay_params} | {avg_ls_block:.2f} | {avg_ls_pass:.2f} | {avg_ls_block_rate:.3f} |".format(
                 **row,
                 avg_drop=row["Avg Drop %"],
                 min_drop=row["Min Drop %"],
@@ -406,6 +639,9 @@ def format_final_summary(rows):
                 avg_delay=row["Avg Delay"],
                 min_delay=row["Min Delay"],
                 delay_params=row["Min Delay Params"],
+                avg_ls_block=row["Avg LS Block"],
+                avg_ls_pass=row["Avg LS Pass"],
+                avg_ls_block_rate=row["Avg LS Block Rate"],
             )
         )
     return "\n".join(lines) + "\n"
@@ -459,7 +695,7 @@ def build_pdf(rows):
         ),
         Spacer(1, 4 * mm),
     ]
-    data = [["Dataset", "Strategy", "Scen.", "Win", "∆δ", "l", "ls", "le", "τ", "Processed", "Drop %", "Tput", "Delay", "Drift"]]
+    data = [["Dataset", "Strategy", "Scen.", "Win", "∆δ", "l", "ls", "le", "τ", "Processed", "Drop %", "Tput", "Delay", "Drift", "LS Block", "LS Pass", "LS Rate"]]
     for row in rows:
         data.append([
             row["Dataset"],
@@ -476,11 +712,14 @@ def build_pdf(rows):
             f"{row['Tput']:.0f}",
             f"{row['Delay']:.1f}",
             str(row["Drift"]),
+            str(row.get("LongSpanBlocks", 0)),
+            str(row.get("LongSpanPasses", 0)),
+            f"{row.get('LongSpanBlockRate', 0.0):.3f}",
         ])
     table = Table(
         data,
         repeatRows=1,
-        colWidths=[14 * mm, 24 * mm, 12 * mm, 13 * mm, 12 * mm, 10 * mm, 10 * mm, 10 * mm, 10 * mm, 23 * mm, 16 * mm, 17 * mm, 17 * mm, 16 * mm],
+        colWidths=[13 * mm, 22 * mm, 11 * mm, 12 * mm, 11 * mm, 9 * mm, 9 * mm, 9 * mm, 9 * mm, 21 * mm, 15 * mm, 15 * mm, 16 * mm, 14 * mm, 13 * mm, 13 * mm, 14 * mm],
     )
     table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), font),
@@ -507,6 +746,7 @@ def build_pdf(rows):
     summary_data = [[
         "Dataset",
         "Strategy",
+        "Win",
         "Runs",
         "Avg Drop %",
         "Min Drop %",
@@ -514,11 +754,15 @@ def build_pdf(rows):
         "Avg Delay",
         "Min Delay",
         "Params for Min Delay",
+        "Avg LS Block",
+        "Avg LS Pass",
+        "Avg LS Rate",
     ]]
     for row in final_summary(rows):
         summary_data.append([
             row["Dataset"],
             row["Strategy"],
+            str(row["Win"]),
             str(row["Runs"]),
             f"{row['Avg Drop %']:.3f}",
             f"{row['Min Drop %']:.3f}",
@@ -526,11 +770,14 @@ def build_pdf(rows):
             f"{row['Avg Delay']:.1f}",
             f"{row['Min Delay']:.1f}",
             Paragraph(row["Min Delay Params"], small),
+            f"{row['Avg LS Block']:.2f}",
+            f"{row['Avg LS Pass']:.2f}",
+            f"{row['Avg LS Block Rate']:.3f}",
         ])
     summary_table = Table(
         summary_data,
         repeatRows=1,
-        colWidths=[18 * mm, 22 * mm, 11 * mm, 18 * mm, 18 * mm, 50 * mm, 18 * mm, 18 * mm, 50 * mm],
+        colWidths=[15 * mm, 19 * mm, 10 * mm, 9 * mm, 15 * mm, 15 * mm, 40 * mm, 15 * mm, 15 * mm, 40 * mm, 13 * mm, 13 * mm, 13 * mm],
     )
     summary_table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), font),
@@ -538,8 +785,8 @@ def build_pdf(rows):
         ("FONTSIZE", (0, 0), (-1, -1), 5.8),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E9EEF7")),
         ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#A0A7B2")),
-        ("ALIGN", (2, 1), (4, -1), "RIGHT"),
-        ("ALIGN", (6, 1), (7, -1), "RIGHT"),
+        ("ALIGN", (2, 1), (5, -1), "RIGHT"),
+        ("ALIGN", (7, 1), (8, -1), "RIGHT"),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
         ("TOPPADDING", (0, 0), (-1, -1), 2.2),
@@ -600,9 +847,17 @@ def run_id_for(plan):
     )
 
 
+def cleanup_run_dir(run_id):
+    if CLEAN_RUN_DIRS:
+        shutil.rmtree(OUT_DIR / run_id, ignore_errors=True)
+
+
 def run_one(plan, index, total):
     run_id = run_id_for(plan)
-    topic = f"topic-{run_id}"
+    topic = (
+        f"topic-reuse-{plan['strategy']}-{plan['scenario']}-"
+        f"{plan['dataset_version']}-w{plan['window']}"
+    )
     topic_out = f"{topic}-out"
     run_dir = OUT_DIR / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -615,9 +870,8 @@ def run_one(plan, index, total):
         f"∆δ={plan['delta_delta']} l={plan['l']} ls={plan['ls']} le={plan['le']} tau={plan['tau']}",
         flush=True,
     )
-    cancel_jobs()
-    create_topic(topic)
-    create_topic(topic_out)
+    clear_topic(topic)
+    clear_topic(topic_out)
     set_config(
         plan["dataset_version"],
         plan["strategy"],
@@ -637,21 +891,11 @@ def run_one(plan, index, total):
     if not job_id:
         raise RuntimeError(f"{run_id}: Flink job did not start")
     replay_dataset(plan["dataset_version"], plan["scenario"], topic)
-
-    last_size = -1
-    stable_since = None
-    deadline = time.time() + 90
-    while time.time() < deadline:
-        if metrics_path.exists():
-            size = metrics_path.stat().st_size
-            if size > 0 and size == last_size:
-                stable_since = stable_since or time.time()
-                if time.time() - stable_since >= 8:
-                    break
-            else:
-                stable_since = None
-                last_size = size
-        time.sleep(1)
+    wait_for_run_complete(
+        metrics_path,
+        run_id,
+        expected_signal_count(plan["dataset_version"], plan["scenario"]),
+    )
 
     row = parse_metrics(
         metrics_path,
@@ -679,8 +923,6 @@ def run_one(plan, index, total):
         flush=True,
     )
     cancel_jobs(job_id)
-    delete_topic(topic)
-    delete_topic(topic_out)
     return row
 
 
@@ -693,6 +935,8 @@ def main():
         rows = []
     done = {row["run_id"] for row in rows}
     try:
+        if TASKMANAGER_RESTART_EVERY and available_task_slots() < PARTITIONS:
+            restart_taskmanager()
         for index, plan in enumerate(plans, start=1):
             run_id = run_id_for(plan)
             if run_id in done:
@@ -701,8 +945,11 @@ def main():
             rows.append(row)
             done.add(run_id)
             write_outputs(rows)
+            cleanup_run_dir(run_id)
             if len(rows) % 10 == 0:
                 print_progress_summary(rows, len(rows))
+                if TASKMANAGER_RESTART_EVERY and len(rows) % TASKMANAGER_RESTART_EVERY == 0:
+                    restart_taskmanager()
     finally:
         cancel_jobs()
         write_outputs(rows)

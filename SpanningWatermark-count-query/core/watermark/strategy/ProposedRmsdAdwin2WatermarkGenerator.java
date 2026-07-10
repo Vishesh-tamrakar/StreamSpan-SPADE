@@ -7,8 +7,10 @@ import core.watermark.Adwin2;
 import core.watermark.DeltaDeltaConfig;
 
 import org.apache.flink.api.common.eventtime.WatermarkOutput;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,12 @@ import java.util.Properties;
  */
 public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWatermarkGenerator {
     private static final long serialVersionUID = 1L;
+
+    private enum SpanDriftDirection {
+        LONGER_SPANS,
+        SHORTER_SPANS,
+        NO_CLEAR_DIRECTION
+    }
 
     private double delta;
     private final double deltaDelta;
@@ -38,6 +46,24 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
     private boolean hasNewObservation = false;
 
     private final Adwin2 adwin2;
+    private final Adwin2 spanAdwin;
+
+    private final boolean spanDriftEnabled;
+    private final int spanDriftBaselineSize;
+    private final int spanDriftRecentSize;
+    private final double spanDriftMargin;
+    private final double spanDriftDelta;
+    private final List<Long> spanBaselineSamples = new ArrayList<>();
+    private final Deque<Long> recentSpanSamples = new ArrayDeque<>();
+    private boolean spanBaselineReady = false;
+    private double baselineSpanP50 = 0.0;
+    private double baselineSpanP95 = 0.0;
+    private double baselineSpanP99 = 0.0;
+    private double baselineSpanMean = 0.0;
+    private SpanDriftDirection lastSpanDriftDirection = SpanDriftDirection.NO_CLEAR_DIRECTION;
+    private boolean blockNextEmissionForLongSpanDrift = false;
+    private long longSpanDriftBlockCount = 0;
+    private long longSpanDriftPassCount = 0;
 
     private final boolean maxEventSizeEnabled;
     private final boolean maxEventSizeLearningEnabled;
@@ -45,7 +71,6 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
     private final double maxEventSizePercentile;
     private final double maxEventSizeSafetyMultiplier;
     private final long maxEventSizeMinMs;
-    private final long maxEventSizeMaxMs;
     private final List<Long> maxEventSizeSamples = new ArrayList<>();
     private long learnedMaxEventSizeMs;
     private long maxEventSizeExpiredCount = 0;
@@ -60,6 +85,14 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
         this.l_c = Double.parseDouble(properties.getProperty("threshold.l_c", "0.05"));
         this.tau = Double.parseDouble(properties.getProperty("threshold.tau", "0.5"));
         this.adwin2 = new Adwin2();
+        this.spanAdwin = new Adwin2();
+        this.spanDriftEnabled = Boolean.parseBoolean(properties.getProperty("span_drift.enabled", "true"));
+        this.spanDriftBaselineSize = Math.max(1, Integer.parseInt(properties.getProperty("span_drift.baseline.size", "100")));
+        this.spanDriftRecentSize = Math.max(1, Integer.parseInt(properties.getProperty("span_drift.recent.size", "100")));
+        this.spanDriftMargin = Math.max(0.0, Double.parseDouble(properties.getProperty("span_drift.margin", "0.10")));
+        this.spanDriftDelta = Double.parseDouble(properties.getProperty(
+                "span_drift.adwin.delta",
+                properties.getProperty("adwin.delta", "0.05")));
         this.maxEventSizeEnabled = Boolean.parseBoolean(properties.getProperty("max_event_size.enabled", "false"));
         this.maxEventSizeLearningEnabled = Boolean.parseBoolean(properties.getProperty("max_event_size.learning.enabled", "true"));
         this.maxEventSizeWarmupCompletions = Integer.parseInt(properties.getProperty(
@@ -67,8 +100,7 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
         this.maxEventSizePercentile = Double.parseDouble(properties.getProperty("max_event_size.percentile", "0.99"));
         this.maxEventSizeSafetyMultiplier = Double.parseDouble(properties.getProperty("max_event_size.safety.multiplier", "1.2"));
         this.maxEventSizeMinMs = Long.parseLong(properties.getProperty("max_event_size.min.ms", "1000"));
-        this.maxEventSizeMaxMs = Long.parseLong(properties.getProperty("max_event_size.max.ms", "60000"));
-        this.learnedMaxEventSizeMs = clampMaxEventSize(Long.parseLong(properties.getProperty("max_event_size.default.ms", "10000")));
+        this.learnedMaxEventSizeMs = applyMaxEventSizeMinimum(Long.parseLong(properties.getProperty("max_event_size.default.ms", "10000")));
         this.maxEventSizeReady = maxEventSizeEnabled && !maxEventSizeLearningEnabled;
     }
 
@@ -80,10 +112,104 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
     @Override
     protected void onEndSignal(CompletedEvent completedEvent) {
         observeCompletedSpanForMaxEventSize(completedEvent);
+        observeCompletedSpanDistribution(completedEvent);
         double ds = completedEvent.startDelay;
         double de = completedEvent.endDelay;
         double z_j = Math.sqrt((ds * ds + ds * de + de * de) / 3.0);
         processRMSDObservation(z_j);
+    }
+
+    private void observeCompletedSpanDistribution(CompletedEvent completedEvent) {
+        if (!spanDriftEnabled) return;
+
+        long spanDuration = Math.max(0, completedEvent.spanDuration);
+        if (!spanBaselineReady) {
+            spanBaselineSamples.add(spanDuration);
+            if (spanBaselineSamples.size() >= spanDriftBaselineSize) {
+                learnBaselineSpanDistribution();
+                recentSpanSamples.clear();
+            }
+            return;
+        }
+
+        addRecentSpanSample(spanDuration);
+        double normalizedSpan = normalizeSpanDuration(spanDuration);
+        spanAdwin.add(normalizedSpan);
+        boolean spanDrift = spanAdwin.detectDrift(spanDriftDelta);
+        if (spanDrift) {
+            lastSpanDriftDirection = detectSpanDriftDirection();
+            blockNextEmissionForLongSpanDrift = lastSpanDriftDirection == SpanDriftDirection.LONGER_SPANS;
+            System.out.println("[SPAN_DRIFT] direction=" + lastSpanDriftDirection
+                    + " baseline_p95=" + String.format("%.2f", baselineSpanP95)
+                    + " recent_p95=" + String.format("%.2f", percentile(recentSpanSamples, 0.95))
+                    + " margin=" + spanDriftMargin);
+        }
+    }
+
+    private void learnBaselineSpanDistribution() {
+        baselineSpanP50 = percentile(spanBaselineSamples, 0.50);
+        baselineSpanP95 = percentile(spanBaselineSamples, 0.95);
+        baselineSpanP99 = percentile(spanBaselineSamples, 0.99);
+        baselineSpanMean = mean(spanBaselineSamples);
+        spanBaselineReady = true;
+        System.out.println("[SPAN_DRIFT] Learned baseline span distribution from "
+                + spanBaselineSamples.size() + " completed event-time spans: "
+                + "p50=" + String.format("%.2f", baselineSpanP50)
+                + " p95=" + String.format("%.2f", baselineSpanP95)
+                + " p99=" + String.format("%.2f", baselineSpanP99)
+                + " mean=" + String.format("%.2f", baselineSpanMean));
+    }
+
+    private void addRecentSpanSample(long spanDuration) {
+        recentSpanSamples.addLast(spanDuration);
+        while (recentSpanSamples.size() > spanDriftRecentSize) {
+            recentSpanSamples.removeFirst();
+        }
+    }
+
+    private double normalizeSpanDuration(long spanDuration) {
+        double denominator = Math.max(baselineSpanP95 - baselineSpanP50, 1.0);
+        double normalized = (spanDuration - baselineSpanP50) / denominator;
+        return Math.max(0.0, Math.min(1.0, normalized));
+    }
+
+    private SpanDriftDirection detectSpanDriftDirection() {
+        if (recentSpanSamples.isEmpty() || baselineSpanP95 <= 0.0) {
+            return SpanDriftDirection.NO_CLEAR_DIRECTION;
+        }
+
+        double recentP95 = percentile(recentSpanSamples, 0.95);
+        double relativeShift = (recentP95 - baselineSpanP95) / Math.max(baselineSpanP95, 1.0);
+        if (relativeShift > spanDriftMargin) {
+            return SpanDriftDirection.LONGER_SPANS;
+        }
+        if (relativeShift < -spanDriftMargin) {
+            return SpanDriftDirection.SHORTER_SPANS;
+        }
+        return SpanDriftDirection.NO_CLEAR_DIRECTION;
+    }
+
+    private double percentile(Iterable<Long> values, double percentile) {
+        List<Long> sorted = new ArrayList<>();
+        for (Long value : values) {
+            sorted.add(value);
+        }
+        if (sorted.isEmpty()) return 0.0;
+
+        Collections.sort(sorted);
+        int index = (int) Math.ceil(percentile * sorted.size()) - 1;
+        index = Math.max(0, Math.min(index, sorted.size() - 1));
+        return sorted.get(index);
+    }
+
+    private double mean(Iterable<Long> values) {
+        double sum = 0.0;
+        long count = 0;
+        for (Long value : values) {
+            sum += value;
+            count++;
+        }
+        return count == 0 ? 0.0 : sum / count;
     }
 
     private void observeCompletedSpanForMaxEventSize(CompletedEvent completedEvent) {
@@ -98,7 +224,7 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
         index = Math.max(0, Math.min(index, sorted.size() - 1));
         long percentileValue = sorted.get(index);
         long scaledValue = (long) Math.ceil(percentileValue * maxEventSizeSafetyMultiplier);
-        learnedMaxEventSizeMs = clampMaxEventSize(scaledValue);
+        learnedMaxEventSizeMs = applyMaxEventSizeMinimum(scaledValue);
         maxEventSizeReady = true;
         getMetrics().recordMaxEventSizeStats(learnedMaxEventSizeMs, maxEventSizeExpiredCount);
         System.out.println("[MAX_EVENT_SIZE] Learned max_event_size=" + learnedMaxEventSizeMs
@@ -106,8 +232,8 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
                 + sorted.size() + " completed event-time spans.");
     }
 
-    private long clampMaxEventSize(long value) {
-        return Math.max(maxEventSizeMinMs, Math.min(value, maxEventSizeMaxMs));
+    private long applyMaxEventSizeMinimum(long value) {
+        return Math.max(maxEventSizeMinMs, value);
     }
 
     private void processRMSDObservation(double z_j) {
@@ -197,8 +323,12 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
             }
 
             double rho = (double) (activeSpans.size() + pendingEndSignals.size()) / Math.max(globalCompletedCount, 1);
-            boolean gatesPass = rho <= tau && getLateRatioStart() < l_s && getLateRatioSpan() < l_c;
+            boolean baseGatesPass = rho <= tau && getLateRatioStart() < l_s && getLateRatioSpan() < l_c;
+            boolean spanDriftGatePass = !blockNextEmissionForLongSpanDrift;
+            boolean gatesPass = baseGatesPass && spanDriftGatePass;
             if (gatesPass) {
+                longSpanDriftPassCount++;
+                recordLongSpanDriftGateMetrics();
                 long W_tp = calculateWatermark(ECmax, getSUmin(), getWstar());
                 if (W_tp != Long.MIN_VALUE) {
                     emitMonotonicWatermark(output, W_tp);
@@ -206,10 +336,27 @@ public class ProposedRmsdAdwin2WatermarkGenerator extends AbstractSpanningWaterm
                 lateStart = 0; totalStart = 0; lateEnd = 0; totalEnd = 0;
                 totalRMSDObservations = 0; chunkX_sum = 0.0; chunkRMSD_max = 0.0;
             } else {
+                if (baseGatesPass && !spanDriftGatePass) {
+                    longSpanDriftBlockCount++;
+                    recordLongSpanDriftGateMetrics();
+                    blockNextEmissionForLongSpanDrift = false;
+                }
                 m_R = Math.max(m_R, chunkRMSD_max);
                 delta = decreaseSensitivity(delta);
             }
         }
+    }
+
+    private void recordLongSpanDriftGateMetrics() {
+        long totalGateChecks = longSpanDriftBlockCount + longSpanDriftPassCount;
+        double blockRate = totalGateChecks == 0
+                ? 0.0
+                : (double) longSpanDriftBlockCount / totalGateChecks;
+        getMetrics().recordLongSpanDriftGateStats(
+                longSpanDriftBlockCount,
+                longSpanDriftPassCount,
+                blockRate
+        );
     }
 
     private double increaseSensitivity(double currentDelta) {

@@ -4,6 +4,7 @@ import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.Serializable;
 import java.io.File;
+import java.util.UUID;
 
 public class MetricsCollector implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -50,9 +51,17 @@ public class MetricsCollector implements Serializable {
     private long totalWindowDelaySumValue = 0;
     private long maxEventSizeMsValue = 0;
     private long maxEventSizeExpiredCountValue = 0;
+    private long longSpanDriftBlockCountValue = 0;
+    private long longSpanDriftPassCountValue = 0;
+    private double longSpanDriftBlockRateValue = 0.0;
 
     private final long startTime = System.currentTimeMillis();
     private long lastLogTime = System.currentTimeMillis();
+    private transient volatile long lastEventTime = System.currentTimeMillis();
+    private transient volatile long completionMarkerCount = -1;
+    private transient volatile boolean completionWatcherStarted = false;
+    private final String completionMarkerId = UUID.randomUUID().toString();
+    private final long idleCompletionMs = Long.parseLong(System.getProperty("metrics.idle.completion.ms", "1500"));
 
     public MetricsCollector() {
         this.strategyName = "noop";
@@ -95,7 +104,7 @@ public class MetricsCollector implements Serializable {
                 System.out.println("[METRICS] Opening CSV file for initialization: " + file.getAbsolutePath() + " (exists=" + exists + ")");
                 try (PrintWriter pw = new PrintWriter(new FileWriter(file, true))) {
                     if (!exists || file.length() == 0) {
-                        pw.println("strategy,run_id,scenario_id,seed,warmup,delta,l_s,l_c,tau,topic,elapsed_ms,throughput,watermark_lag,late_start_pct,late_end_pct,dropped_events,drift_count,state_size,rho,current_rmsd,scale_m_r,normalized_delay,adwin_width,adwin_buckets,rollback_prevention_count,stagnation_duration_ms,emitted_watermark,ideal_watermark,avg_window_delay,total_processed_events,max_event_size_ms,max_event_size_expired");
+                        pw.println("strategy,run_id,scenario_id,seed,warmup,delta,l_s,l_c,tau,topic,elapsed_ms,throughput,watermark_lag,late_start_pct,late_end_pct,dropped_events,drift_count,state_size,rho,current_rmsd,scale_m_r,normalized_delay,adwin_width,adwin_buckets,rollback_prevention_count,stagnation_duration_ms,emitted_watermark,ideal_watermark,avg_window_delay,total_processed_events,max_event_size_ms,max_event_size_expired,long_span_drift_block_count,long_span_drift_pass_count,long_span_drift_block_rate");
                     }
                     pw.flush();
                 }
@@ -109,6 +118,8 @@ public class MetricsCollector implements Serializable {
 
     public synchronized void recordEvent(long timestamp, boolean isStart, boolean isLate, boolean isDropped) {
         if (csvPath == null) return;
+        startCompletionWatcher();
+        lastEventTime = System.currentTimeMillis();
         totalProcessedEventsValue++;
         
         // Progress logger for cluster visibility
@@ -131,6 +142,57 @@ public class MetricsCollector implements Serializable {
         if (totalProcessedEventsValue % 50 == 0 || now - lastLogTime >= 1000) {
             logMetrics();
             lastLogTime = now;
+        }
+    }
+
+    private synchronized void startCompletionWatcher() {
+        if (completionWatcherStarted || csvPath == null) return;
+        completionWatcherStarted = true;
+        Thread watcher = new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(250);
+                    long currentCount;
+                    synchronized (this) {
+                        currentCount = totalProcessedEventsValue;
+                        if (currentCount <= 0 || currentCount == completionMarkerCount) {
+                            continue;
+                        }
+                        if (System.currentTimeMillis() - lastEventTime < idleCompletionMs) {
+                            continue;
+                        }
+                        logCompletionMarker();
+                        completionMarkerCount = currentCount;
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (Exception e) {
+                    System.err.println("[METRICS] ERROR LOGGING COMPLETION MARKER: " + e.getMessage());
+                }
+            }
+        }, "metrics-completion-marker-" + runId);
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
+    private void logCompletionMarker() {
+        long now = System.currentTimeMillis();
+        long elapsed = now - startTime;
+        double avgWindowDelay = (totalWindowFiresValue == 0) ? 0.0 : (double) totalWindowDelaySumValue / totalWindowFiresValue;
+        try (PrintWriter pw = new PrintWriter(new FileWriter(csvPath, true))) {
+                pw.printf("RUN_COMPLETE,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,0.00,0,0.00,0.00,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%.2f,%d,%d,%d,%d,%d,%.6f\n",
+                    runId, scenarioId, seed, warmup, adwinDelta, l_s, l_c, tau, topic + "#" + completionMarkerId,
+                    elapsed, droppedEventsCount, driftCountValue, algorithmStateSizeValue,
+                    algorithmRhoValue, currentRmsdValue, scaleR_mValue, normalizedDelay_dValue,
+                    adwinWidthValue, adwinBucketsValue, rollbackPreventionCountValue,
+                    now - lastWmAdvanceTimeValue, lastEmittedWmValue, idealWmValue,
+                    avgWindowDelay, totalProcessedEventsValue, maxEventSizeMsValue, maxEventSizeExpiredCountValue,
+                    longSpanDriftBlockCountValue, longSpanDriftPassCountValue, longSpanDriftBlockRateValue
+            );
+            pw.flush();
+        } catch (Exception e) {
+            System.err.println("[METRICS] ERROR LOGGING COMPLETION MARKER: " + e.getMessage());
         }
     }
 
@@ -174,6 +236,13 @@ public class MetricsCollector implements Serializable {
         this.maxEventSizeExpiredCountValue = expiredCount;
     }
 
+    public synchronized void recordLongSpanDriftGateStats(long blockCount, long passCount, double blockRate) {
+        if (csvPath == null) return;
+        this.longSpanDriftBlockCountValue = blockCount;
+        this.longSpanDriftPassCountValue = passCount;
+        this.longSpanDriftBlockRateValue = blockRate;
+    }
+
     public synchronized void recordWindowDelay(long delayMs) {
         if (csvPath == null) return;
         totalWindowFiresValue++;
@@ -185,9 +254,10 @@ public class MetricsCollector implements Serializable {
         try (PrintWriter pw = new PrintWriter(new FileWriter(csvPath, true))) {
             long now = System.currentTimeMillis();
             long elapsed = now - startTime;
-            pw.printf("%s-window,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,%.2f,%d,%d,%d\n",
+                pw.printf("%s-window,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,%.2f,%d,%d,%d,%d,%d,%.6f\n",
                     strategyName, runId, scenarioId, seed, warmup, adwinDelta, l_s, l_c, tau, topic,
-                    elapsed, (double) delayMs, totalProcessedEventsValue, maxEventSizeMsValue, maxEventSizeExpiredCountValue
+                    elapsed, (double) delayMs, totalProcessedEventsValue, maxEventSizeMsValue, maxEventSizeExpiredCountValue,
+                    longSpanDriftBlockCountValue, longSpanDriftPassCountValue, longSpanDriftBlockRateValue
             );
             pw.flush();
         } catch (Exception e) {
@@ -214,13 +284,14 @@ public class MetricsCollector implements Serializable {
             double avgWindowDelay = (totalWindowFiresValue == 0) ? 0.0 : (double) totalWindowDelaySumValue / totalWindowFiresValue;
 
             try (PrintWriter pw = new PrintWriter(new FileWriter(csvPath, true))) {
-                pw.printf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%.2f,%d,%.2f,%.2f,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%.2f,%d,%d,%d\n",
+                pw.printf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%.2f,%d,%.2f,%.2f,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%.2f,%d,%d,%d,%d,%d,%.6f\n",
                         strategyName, runId, scenarioId, seed, warmup, adwinDelta, l_s, l_c, tau, topic,
                         elapsed, throughput, lag, lateStartPct, lateEndPct, droppedEventsCount,
                         driftCountValue, algorithmStateSizeValue, algorithmRhoValue, currentRmsdValue, scaleR_mValue, normalizedDelay_dValue,
                         adwinWidthValue, adwinBucketsValue, rollbackPreventionCountValue, stagnation,
                         lastEmittedWmValue, idealWmValue, avgWindowDelay, totalProcessedEventsValue,
-                        maxEventSizeMsValue, maxEventSizeExpiredCountValue
+                        maxEventSizeMsValue, maxEventSizeExpiredCountValue,
+                        longSpanDriftBlockCountValue, longSpanDriftPassCountValue, longSpanDriftBlockRateValue
                 );
                 pw.flush();
             }
