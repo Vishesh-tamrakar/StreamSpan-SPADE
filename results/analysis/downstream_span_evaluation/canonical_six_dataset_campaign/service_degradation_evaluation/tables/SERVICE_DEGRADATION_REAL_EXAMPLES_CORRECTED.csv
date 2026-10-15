@@ -1,0 +1,6 @@
+Dataset,Window_ID,Window_Start_ms,Window_End_ms,PercentileLabel,Theta_c,GT_Incident_Count,ADWIN_Incident_Count,RMSD_Incident_Count,GT_Max_Concurrency,ADWIN_Max_Concurrency,RMSD_Max_Concurrency,GT_Alarm,ADWIN_Alarm,RMSD_Alarm,ADWIN_Decision_Result,RMSD_Decision_Result,Explanation
+v1_t1000_X,11,660000,720000,P90,36292,37441,36137,36430,37441,36137,36430,1,0,1,FN,TP,"Ground Truth required an alarm (Cmax=37441 >= theta_c=36292); ADWIN missed it (FN, Cmax=36137), while RMSD detected it (TP, Cmax=36430)."
+v3_t1000_X,6,360000,420000,P95,115387,118304,114067,115485,118304,114067,115485,1,0,1,FN,TP,"Ground Truth required an alarm (Cmax=118304 >= theta_c=115387); ADWIN missed it (FN, Cmax=114067), while RMSD detected it (TP, Cmax=115485)."
+v1_t1000_A,10,600000,660000,P75,1683,18894,18392,18598,18894,18392,18598,1,1,1,TP,TP,"Ground Truth required an alarm (Cmax=18894 >= theta_c=1683); both ADWIN (TP, Cmax=18392) and RMSD (TP, Cmax=18598) detected it."
+v1_t1000_A,50,3000000,3060000,P95,69610,215,206,214,215,206,214,0,0,0,TN,TN,Ground Truth did not require an alarm (Cmax=215 < theta_c=69610); both ADWIN and RMSD correctly remained quiescent (TN).
+v3_t1000_X,7,420000,480000,P95,115387,116557,112374,113775,116557,112374,113775,1,0,0,FN,FN,"Ground Truth required an alarm (Cmax=116557 >= theta_c=115387); both ADWIN (FN, Cmax=112374) and RMSD (FN, Cmax=113775) missed it."

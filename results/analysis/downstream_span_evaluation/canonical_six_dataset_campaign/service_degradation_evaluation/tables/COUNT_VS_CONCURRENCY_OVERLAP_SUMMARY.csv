@@ -1,0 +1,7 @@
+Dataset,Family,TotalWindows,Mean_Count_Minus_Concurrency,Median_Count_Minus_Concurrency,Max_Count_Minus_Concurrency,Windows_Count_Equal_Concurrency,Pct_Windows_Count_Equal_Concurrency,Windows_Count_Greater_Concurrency,Pct_Windows_Count_Greater_Concurrency
+v1_t1000_A,A,112,51.59,0.0,3136,109,97.32,3,2.68
+v1_t1000_X,X,113,141.56,0.0,9915,110,97.35,3,2.65
+v2_t1000_A,A,114,16.07,0.0,945,111,97.37,3,2.63
+v2_t1000_X,X,112,222.27,0.0,16769,109,97.32,3,2.68
+v3_t1000_A,A,108,17.2,0.0,926,105,97.22,3,2.78
+v3_t1000_X,X,114,65.83,0.0,4258,111,97.37,3,2.63

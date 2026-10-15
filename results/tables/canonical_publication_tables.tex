@@ -1,0 +1,491 @@
+\documentclass{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+
+% Custom Color Definitions
+\definecolor{rmsdHeader}{HTML}{1A365D}
+\definecolor{rmsdLight}{HTML}{EDF2F7}
+\definecolor{adwinHeader}{HTML}{742A2A}
+\definecolor{adwinLight}{HTML}{FFF5F5}
+\definecolor{comparisonHeader}{HTML}{22543D}
+\definecolor{comparisonLight}{HTML}{F0FFF4}
+
+\begin{document}
+
+\section*{StreamSpan: New Experimental Results (Run Completed 15th Oct 2026)}
+\noindent
+Below are the experimental results comparing Naive ADWIN-A and Canonical RMSD (SPADE) on the six canonical benchmark datasets from the live run executed on 15th Oct 2026 (Parallelism $P=16$, Warm-up completions $W=2000$).
+
+% ==============================================================================
+% Table 1: Overall Comparison
+% ==============================================================================
+\begin{table}[H]
+\centering
+\caption{Overall comparison of Naive ADWIN-A and Canonical RMSD (SPADE).}
+\label{tab:overall-comparison}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} &
+\textbf{ADWIN} &
+\textbf{RMSD} &
+\textbf{Difference} \\
+\midrule
+
+Mean Drop (\%) &
+3.171 &
+\textbf{0.433} &
+RMSD 86.3\% lower \\
+
+Mean AWML (s) &
+\textbf{82.88} &
+770.74 &
+ADWIN 9.30$\times$ lower \\
+
+Mean CSR (\%) &
+93.66 &
+\textbf{99.15} &
+RMSD +5.49 pp \\
+
+Count NMAE (\%) &
+6.20 &
+\textbf{0.81} &
+RMSD 87.0\% lower \\
+
+Concurrency NMAE (\%) &
+6.13 &
+\textbf{0.80} &
+RMSD 87.0\% lower \\
+
+Duration NMAE (\%) &
+6.36 &
+\textbf{0.81} &
+RMSD 87.3\% lower \\
+
+Alarm false negatives &
+14 &
+\textbf{4} &
+RMSD 71.4\% fewer \\
+
+Aggregated alarm recall &
+94.95\% &
+\textbf{98.56\%} &
+RMSD +3.61 pp \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 2: Signal-Level Drop Percentage Across Six Canonical Datasets
+% ==============================================================================
+\begin{table}[H]
+\centering
+\caption{Signal-level Drop percentage across the six canonical datasets.}
+\label{tab:drop-results}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Dataset} &
+\textbf{ADWIN Drop (\%)} &
+\textbf{RMSD Drop (\%)} &
+\textbf{Reduction} \\
+\midrule
+
+$v1\_A$ & 1.659 & \textbf{0.027} & 98.4\% \\
+$v1\_X$ & 2.923 & \textbf{0.286} & 90.2\% \\
+$v2\_A$ & 1.700 & \textbf{0.025} & 98.5\% \\
+$v2\_X$ & 4.509 & \textbf{0.526} & 88.3\% \\
+$v3\_A$ & 1.482 & \textbf{0.006} & 99.6\% \\
+$v3\_X$ & 6.752 & \textbf{1.728} & 74.4\% \\
+
+\midrule
+
+\textbf{Mean} &
+\textbf{3.171} &
+\textbf{0.433} &
+\textbf{86.3\%} \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 3: Mean Downstream Query Error Across Six Canonical Datasets
+% ==============================================================================
+\begin{table}[H]
+\centering
+\caption{Mean downstream query error across the six canonical datasets.}
+\label{tab:query-results}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Downstream Query} &
+\textbf{ADWIN NMAE} &
+\textbf{RMSD NMAE} &
+\textbf{Reduction} \\
+\midrule
+
+Distinct Incident Count &
+6.20\% &
+\textbf{0.81\%} &
+87.0\% \\
+
+Maximum Concurrency &
+6.13\% &
+\textbf{0.80\%} &
+87.0\% \\
+
+Cumulative Duration &
+6.36\% &
+\textbf{0.81\%} &
+87.3\% \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 4: Aggregated Alarm-Detection Results (P75 / P90 / P95)
+% ==============================================================================
+\begin{table}[H]
+\centering
+\caption{Aggregated alarm-detection results for the P75/P90/P95 evaluation.}
+\label{tab:alarm-summary}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} &
+\textbf{ADWIN} &
+\textbf{RMSD} &
+\textbf{Difference} \\
+\midrule
+
+GT alarm decisions &
+277 &
+277 &
+Same \\
+
+True Positives (TP) &
+263 &
+\textbf{273} &
+RMSD detects 10 more \\
+
+False Negatives (FN) &
+14 &
+\textbf{4} &
+RMSD 71.4\% fewer \\
+
+False Positives (FP) &
+0 &
+0 &
+Same \\
+
+Recall &
+94.95\% &
+\textbf{98.56\%} &
+RMSD +3.61 pp \\
+
+False Negative Rate &
+5.05\% &
+\textbf{1.44\%} &
+RMSD $-3.61$ pp \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 5: False-Negative Alarm Decisions by Dataset and Threshold
+% ==============================================================================
+\begin{table}[H]
+\centering
+\caption{False-negative alarm decisions by dataset and threshold.}
+\label{tab:false-negatives}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Dataset} &
+\textbf{Threshold} &
+\textbf{ADWIN FN} &
+\textbf{RMSD FN} \\
+\midrule
+
+$v1\_A$ & P75 & 0 & 0 \\
+        & P90 & \textbf{1} & 0 \\
+        & P95 & 0 & 0 \\
+
+\midrule
+
+$v1\_X$ & P75 & 1 & 1 \\
+        & P90 & \textbf{1} & 0 \\
+        & P95 & 0 & 0 \\
+
+\midrule
+
+$v2\_A$ & P75 & \textbf{1} & 0 \\
+        & P90 & 0 & 0 \\
+        & P95 & 0 & 0 \\
+
+\midrule
+
+$v2\_X$ & P75 & \textbf{1} & 0 \\
+        & P90 & \textbf{2} & 0 \\
+        & P95 & \textbf{1} & 0 \\
+
+\midrule
+
+$v3\_A$ & P75 & 0 & 0 \\
+        & P90 & 0 & 0 \\
+        & P95 & 0 & 0 \\
+
+\midrule
+
+$v3\_X$ & P75 & 1 & 1 \\
+        & P90 & \textbf{1} & 0 \\
+        & P95 & \textbf{4} & \textbf{2} \\
+
+\midrule
+
+\textbf{Total} &
+-- &
+\textbf{14} &
+\textbf{4} \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Complete Span Ratio (CSR) and Mean Query Error (NMAE) by Dataset.}
+\label{tab:csr-nmae-by-dataset}
+\begin{tabular}{lcccccc}
+\toprule
+\multirow{2}{*}{\textbf{Dataset}} &
+\multicolumn{2}{c}{\textbf{CSR (\%)}} &
+\multirow{2}{*}{\textbf{Gain (pp)}} &
+\multicolumn{2}{c}{\textbf{Mean Query NMAE (\%)}} &
+\multirow{2}{*}{\textbf{Reduction}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){5-6}
+& \textbf{ADWIN} & \textbf{SPADE} & & \textbf{ADWIN} & \textbf{SPADE} & \\
+\midrule
+$v1\_A$ & 96.68\% & \textbf{99.95\%} & +3.27 & 3.22\%  & \textbf{0.05\%} & 98.4\% \\
+$v1\_X$ & 94.15\% & \textbf{99.43\%} & +5.28 & 5.74\%  & \textbf{0.55\%} & 90.4\% \\
+$v2\_A$ & 96.60\% & \textbf{99.95\%} & +3.35 & 3.29\%  & \textbf{0.05\%} & 98.5\% \\
+$v2\_X$ & 91.00\% & \textbf{98.95\%} & +7.95 & 8.88\%  & \textbf{0.91\%} & 89.8\% \\
+$v3\_A$ & 97.04\% & \textbf{99.99\%} & +2.95 & 2.87\%  & \textbf{0.01\%} & 99.7\% \\
+$v3\_X$ & 86.51\% & \textbf{96.60\%} & +10.09 & 13.38\% & \textbf{3.26\%} & 75.6\% \\
+\midrule
+\textbf{Mean} & \textbf{93.66\%} & \textbf{99.15\%} & \textbf{+5.49} & \textbf{6.23\%} & \textbf{0.80\%} & \textbf{87.2\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bigskip
+\noindent
+Below are the experimental results comparing Proposed RMSD (SPADE), Naive ADWIN-A, and the five baseline watermark strategies across the six canonical benchmark datasets (Parallelism $P=16$, Warm-up completions $W=2000$).
+
+% ==============================================================================
+% Table 1: Comprehensive Comparison Across All 7 Strategies
+% ==============================================================================
+\begin{table}[H]
+\centering
+\small
+\caption{Comprehensive performance comparison across all seven watermarking strategies.}
+\label{tab:all-methods-comparison}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Watermark Strategy} &
+\textbf{\makecell{Mean Drop\\(\%)}} &
+\textbf{\makecell{Mean AWML\\(s)}} &
+\textbf{\makecell{Mean CSR\\(\%)}} &
+\textbf{\makecell{Count\\NMAE (\%)}} &
+\textbf{\makecell{Concurrency\\NMAE (\%)}} &
+\textbf{\makecell{Duration\\NMAE (\%)}} &
+\textbf{\makecell{Alarm\\FN}} &
+\textbf{\makecell{Alarm\\Recall (\%)}} \\
+\midrule
+
+\textbf{Proposed RMSD (SPADE)} &
+\textbf{0.433} & 770.74 & \textbf{99.15} & \textbf{0.81} & \textbf{0.80} & \textbf{0.81} & \textbf{4} & \textbf{98.56\%} \\
+
+Naive ADWIN-A &
+3.171 & 82.88 & 93.66 & 6.20 & 6.13 & 6.36 & 14 & 94.95\% \\
+
+Running Max Delay &
+3.804 & 12.22 & 92.39 & 7.30 & 7.22 & 7.60 & 14 & 94.95\% \\
+
+Average Delay &
+31.113 & 9.92 & 39.89 & 59.64 & 59.48 & 59.49 & 116 & 58.12\% \\
+
+Fixed Delay (500ms) &
+37.243 & 0.68 & 28.97 & 70.13 & 69.99 & 70.04 & 140 & 49.46\% \\
+
+Zero Raw Delay &
+37.357 & 0.18 & 28.77 & 70.33 & 70.19 & 70.23 & 142 & 48.74\% \\
+
+\midrule
+\textit{Global Max Delay (Upper Bound)} &
+\textit{0.000} & \textit{2995.60} & \textit{100.00} & \textit{0.00} & \textit{0.00} & \textit{0.00} & \textit{0} & \textit{100.00\%} \\
+
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+% Table 2: Signal-Level Drop Percentage Across Six Canonical Datasets
+% ==============================================================================
+\begin{table}[H]
+\centering
+\small
+\caption{Signal-level Drop percentage across the six canonical datasets for all seven watermarking strategies.}
+\label{tab:drop-results-all}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Dataset} &
+\textbf{\makecell{RMSD\\(SPADE)}} &
+\textbf{\makecell{Naive\\ADWIN-A}} &
+\textbf{\makecell{Running Max\\Delay}} &
+\textbf{\makecell{Average\\Delay}} &
+\textbf{\makecell{Fixed Delay\\(500ms)}} &
+\textbf{\makecell{Zero Raw\\Delay}} &
+\textbf{\makecell{Global Max\\Delay}} \\
+\midrule
+
+$v1\_A$ & \textbf{0.027\%} & 1.659\% & 3.355\% & 27.693\% & 33.634\% & 33.729\% & 0.000\% \\
+$v1\_X$ & \textbf{0.286\%} & 2.923\% & 3.050\% & 33.344\% & 41.325\% & 41.452\% & 0.000\% \\
+$v2\_A$ & \textbf{0.025\%} & 1.700\% & 4.059\% & 26.566\% & 32.747\% & 32.858\% & 0.000\% \\
+$v2\_X$ & \textbf{0.526\%} & 4.509\% & 3.749\% & 36.773\% & 43.563\% & 43.688\% & 0.000\% \\
+$v3\_A$ & \textbf{0.006\%} & 1.482\% & 4.162\% & 26.669\% & 32.848\% & 32.961\% & 0.000\% \\
+$v3\_X$ & \textbf{1.728\%} & 6.752\% & 4.448\% & 35.635\% & 39.339\% & 39.456\% & 0.000\% \\
+
+\midrule
+\textbf{Mean} &
+\textbf{0.433\%} &
+3.171\% &
+3.804\% &
+31.113\% &
+37.243\% &
+37.357\% &
+0.000\% \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 3: Mean Downstream Query Error Across Six Canonical Datasets
+% ==============================================================================
+\begin{table}[H]
+\centering
+\small
+\caption{Mean downstream temporal query error (NMAE) across the six canonical datasets for all seven watermarking strategies.}
+\label{tab:query-results-all}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Watermark Strategy} &
+\textbf{\makecell{Distinct Incident\\Count NMAE (\%)}} &
+\textbf{\makecell{Maximum Concurrency\\NMAE (\%)}} &
+\textbf{\makecell{Cumulative Duration\\NMAE (\%)}} \\
+\midrule
+
+\textbf{Proposed RMSD (SPADE)} & \textbf{0.81\%} & \textbf{0.80\%} & \textbf{0.81\%} \\
+Naive ADWIN-A                  & 6.20\%          & 6.13\%          & 6.36\%          \\
+Running Max Delay              & 7.30\%          & 7.22\%          & 7.60\%          \\
+Average Delay                  & 59.64\%         & 59.48\%         & 59.49\%         \\
+Fixed Delay (500ms)            & 70.13\%         & 69.99\%         & 70.04\%         \\
+Zero Raw Delay                 & 70.33\%         & 70.19\%         & 70.23\%         \\
+\midrule
+\textit{Global Max Delay}      & \textit{0.00\%} & \textit{0.00\%} & \textit{0.00\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+% Table 4: Aggregated Alarm-Detection Results (P75 / P90 / P95)
+% ==============================================================================
+\begin{table}[H]
+\centering
+\small
+\caption{Aggregated operational incident alarm accuracy (P75/P90/P95 severity thresholds) across all seven watermarking strategies.}
+\label{tab:alarm-summary-all}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Strategy} &
+\textbf{\makecell{GT Alarm\\Decisions}} &
+\textbf{\makecell{True Positives\\(TP)}} &
+\textbf{\makecell{False Negatives\\(FN)}} &
+\textbf{\makecell{False Positives\\(FP)}} &
+\textbf{\makecell{Recall\\(\%)}} &
+\textbf{\makecell{False Negative\\Rate (\%)}} \\
+\midrule
+
+\textbf{Proposed RMSD (SPADE)} & 277 & \textbf{273} & \textbf{4}   & 0 & \textbf{98.56\%} & \textbf{1.44\%} \\
+Naive ADWIN-A                  & 277 & 263          & 14           & 0 & 94.95\%          & 5.05\%          \\
+Running Max Delay              & 277 & 263          & 14           & 0 & 94.95\%          & 5.05\%          \\
+Average Delay                  & 277 & 161          & 116          & 0 & 58.12\%          & 41.88\%         \\
+Fixed Delay (500ms)            & 277 & 137          & 140          & 0 & 49.46\%          & 50.54\%         \\
+Zero Raw Delay                 & 277 & 135          & 142          & 0 & 48.74\%          & 51.26\%         \\
+\midrule
+\textit{Global Max Delay}      & 277 & \textit{277} & \textit{0}   & 0 & \textit{100.00\%}& \textit{0.00\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ==============================================================================
+% Table 5: False-Negative Alarm Decisions by Dataset and Threshold
+% ==============================================================================
+\begin{table}[H]
+\centering
+\small
+\caption{False-negative alarm decisions by dataset and severity threshold across all strategies.}
+\label{tab:false-negatives-all}
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Dataset} &
+\textbf{Threshold} &
+\textbf{\makecell{RMSD\\(SPADE)}} &
+\textbf{\makecell{Naive\\ADWIN-A}} &
+\textbf{\makecell{Running\\Max Delay}} &
+\textbf{\makecell{Average\\Delay}} &
+\textbf{\makecell{Fixed Delay\\(500ms)}} &
+\textbf{\makecell{Zero Raw\\Delay}} &
+\textbf{\makecell{Global\\Max Delay}} \\
+\midrule
+
+$v1\_A$ & P75 & 0 & 0 & 0 & 6 & 8 & 9 & 0 \\
+        & P90 & 0 & \textbf{1} & \textbf{1} & 3 & 4 & 4 & 0 \\
+        & P95 & 0 & 0 & 0 & 6 & 6 & 6 & 0 \\
+\midrule
+$v1\_X$ & P75 & 1 & 1 & 1 & 9 & 12 & 12 & 0 \\
+        & P90 & 0 & \textbf{1} & \textbf{1} & 8 & 12 & 12 & 0 \\
+        & P95 & 0 & 0 & 0 & 6 & 6 & 6 & 0 \\
+\midrule
+$v2\_A$ & P75 & 0 & \textbf{1} & \textbf{1} & 5 & 8 & 8 & 0 \\
+        & P90 & 0 & 0 & \textbf{1} & 2 & 3 & 3 & 0 \\
+        & P95 & 0 & 0 & 0 & 4 & 6 & 6 & 0 \\
+\midrule
+$v2\_X$ & P75 & 0 & \textbf{1} & 0 & 8 & 11 & 11 & 0 \\
+        & P90 & 0 & \textbf{2} & \textbf{2} & 12 & 12 & 12 & 0 \\
+        & P95 & 0 & \textbf{1} & \textbf{1} & 6 & 6 & 6 & 0 \\
+\midrule
+$v3\_A$ & P75 & 0 & 0 & \textbf{1} & 6 & 8 & 9 & 0 \\
+        & P90 & 0 & 0 & 0 & 1 & 2 & 2 & 0 \\
+        & P95 & 0 & 0 & 0 & 6 & 6 & 6 & 0 \\
+\midrule
+$v3\_X$ & P75 & 1 & 1 & 1 & 10 & 12 & 12 & 0 \\
+        & P90 & 0 & \textbf{1} & \textbf{1} & 12 & 12 & 12 & 0 \\
+        & P95 & \textbf{2} & \textbf{4} & \textbf{3} & 6 & 6 & 6 & 0 \\
+\midrule
+\textbf{Total} & -- & \textbf{4} & \textbf{14} & \textbf{14} & \textbf{116} & \textbf{140} & \textbf{142} & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

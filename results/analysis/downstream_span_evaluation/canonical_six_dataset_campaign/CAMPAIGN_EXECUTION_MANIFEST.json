@@ -1,0 +1,254 @@
+[
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v1_t1000_A/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v1_t1000_A/ADWIN"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_A/FIXED_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_A/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_A/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_A/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_A",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_A/AVERAGE_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v1_t1000_X/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v1_t1000_X/ADWIN"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_X/FIXED_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_X/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_X/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_X/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v1_t1000_X",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v1_t1000_X/AVERAGE_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v2_t1000_A/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v2_t1000_A/ADWIN"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_A/FIXED_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_A/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_A/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_A/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_A",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_A/AVERAGE_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v2_t1000_X/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v2_t1000_X/ADWIN"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_X/FIXED_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_X/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_X/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_X/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v2_t1000_X",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v2_t1000_X/AVERAGE_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v3_t1000_A/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v3_t1000_A/ADWIN"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_A/FIXED_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_A/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_A/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_A/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_A",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_A/AVERAGE_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Canonical RMSD",
+    "algorithm_id": "RMSD_ADWIN",
+    "trace_dir": "retention_traces/v3_t1000_X/RMSD_ADWIN"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Naive ADWIN-A",
+    "algorithm_id": "ADWIN",
+    "trace_dir": "retention_traces/v3_t1000_X/ADWIN"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Fixed Delay (500ms)",
+    "algorithm_id": "FIXED_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_X/FIXED_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Zero Raw Delay",
+    "algorithm_id": "ZERO_RAW_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_X/ZERO_RAW_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Running Max Delay",
+    "algorithm_id": "RUNNING_MAX_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_X/RUNNING_MAX_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Global Max Delay",
+    "algorithm_id": "GLOBAL_MAX_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_X/GLOBAL_MAX_DELAY"
+  },
+  {
+    "dataset": "v3_t1000_X",
+    "algorithm": "Average Delay",
+    "algorithm_id": "AVERAGE_DELAY",
+    "trace_dir": "retention_traces/v3_t1000_X/AVERAGE_DELAY"
+  }
+]

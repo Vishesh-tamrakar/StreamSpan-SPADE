@@ -1,0 +1,118 @@
+\documentclass{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{makecell}
+
+\begin{document}
+
+\begin{table*}[t]
+\centering
+\caption{Selected SPADE and ADWIN ADAPTIVE operating points across six
+datasets ($P=16$). SPADE configurations are reported as
+$(\Delta_\delta,l_s,l_c,\tau_B)$ and ADWIN configurations as
+$(\Delta_\delta,l)$. For each dataset, we report the responsive/active watermark emission configuration (substantial watermark emission frequency $K$, minimizing AWML) and the conservative minimum-Drop configuration ($W=2000$, with bounded latency $\text{AWML} < 1000\,\text{s}$). The final column reports Drop reduction relative to the corresponding ADWIN ADAPTIVE operating point.}
+\label{tab:adaptive-operating-points}
+\scriptsize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.20}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrrrrr@{}}
+\toprule
+\textbf{Dataset} &
+\textbf{Objective} &
+\textbf{SPADE configuration} &
+\textbf{AWML (s)} &
+\textbf{Drop (\%)} &
+\textbf{ADWIN configuration} &
+\textbf{AWML (s)} &
+\textbf{Drop (\%)} &
+\makecell{\textbf{Drop reduction}\\\textbf{(\%)}} \\
+\midrule
+% ==================== v1-A ====================
+v1-A & Min.\ AWML
+& $(1.0, 0.75, 0.05, 0.98)$
+& 218.072 & 1.3900
+& $(0.25, 0.10)$
+& 81.165 & 3.1840 & 56.34 \\
+
+v1-A & Min.\ Drop
+& $(0.75, 0.75, 0.05, 0.50)$
+& 911.944 & 0.0073
+& $(0.10, 0.001)$
+& 78.302 & 1.6593 & 99.56 \\
+\midrule
+
+% ==================== v1-X ====================
+v1-X & Min.\ AWML
+& $(1.0, 0.75, 0.05, 1.00)$
+& 232.667 & 2.2650
+& $(0.10, 0.10)$
+& 90.656 & 5.3497 & 57.66 \\
+
+v1-X & Min.\ Drop
+& $(1.00, 0.01, 0.05, 0.50)$
+& 542.160 & 0.2857
+& $(0.10, 0.001)$
+& 81.249 & 2.7260 & 89.52 \\
+\midrule
+
+% ==================== v2-A ====================
+v2-A & Min.\ AWML
+& $(1.0, 0.75, 0.05, 1.00)$
+& 205.717 & 0.7657
+& $(0.10, 0.10)$
+& 88.211 & 2.9097 & 73.68 \\
+
+v2-A & Min.\ Drop
+& $(1.00, 0.75, 0.05, 0.50)$
+& 974.546 & 0.0247
+& $(0.10, 0.001)$
+& 82.154 & 1.7003 & 98.55 \\
+\midrule
+
+% ==================== v2-X ====================
+v2-X & Min.\ AWML
+& $(1.0, 0.75, 0.05, 0.98)$
+& 209.333 & 2.5603
+& $(0.10, 0.05)$
+& 79.962 & 9.5730 & 73.26 \\
+
+v2-X & Min.\ Drop
+& $(1.00, 0.01, 0.05, 0.50)$
+& 430.177 & 0.5263
+& $(0.10, 0.001)$
+& 72.029 & 3.2613 & 83.86 \\
+\midrule
+
+% ==================== v3-A ====================
+v3-A & Min.\ AWML
+& $(1.0, 0.75, 0.05, 1.00)$
+& 204.403 & 0.5407
+& $(0.10, 0.10)$
+& 88.084 & 3.0867 & 82.49 \\
+
+v3-A & Min.\ Drop
+& $(1.00, 0.75, 0.05, 0.83)$
+& 666.523 & 0.2193
+& $(0.10, 0.001)$
+& 83.576 & 1.4817 & 85.20 \\
+\midrule
+
+% ==================== v3-X ====================
+v3-X & Min.\ AWML
+& $(1.0, 0.75, 0.01, 0.50)$
+& 433.532 & 1.7710
+& $(0.10, 0.10)$
+& 89.477 & 13.0830 & 86.46 \\
+
+v3-X & Min.\ Drop
+& $(0.25, 0.75, 0.05, 0.50)$
+& 717.203 & 0.1930
+& $(0.10, 0.001)$
+& 90.066 & 6.2900 & 96.93 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\end{document}

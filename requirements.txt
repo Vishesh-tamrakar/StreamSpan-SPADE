@@ -1,0 +1,7 @@
+# StreamSpan Streaming Pipeline & Watermark Evaluation Dependencies
+pandas>=1.5.0
+numpy>=1.22.0
+matplotlib>=3.6.0
+seaborn>=0.12.0
+confluent-kafka>=2.0.0
+protobuf>=3.20.0

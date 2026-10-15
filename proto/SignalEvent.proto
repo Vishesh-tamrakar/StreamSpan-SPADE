@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package streamspan;
+
+option java_package = "streamspan.common";
+option java_outer_classname = "SignalEventProto";
+
+message SignalEventMessage {
+    string event_id = 1;
+    string signal_type = 2;
+    int64 event_time = 3;
+    int64 processing_time = 4;
+}
