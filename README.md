@@ -1,8 +1,8 @@
-# Dynamic Watermarking Framework for Out-of-Order Spanning Event Streams
+# SPADE: Span-Aware Adaptive Watermarking for Drop-Sensitive Stream Processing
 
 This repository provides a research-grade streaming pipeline and watermark evaluation framework built on **Apache Flink** and **Apache Kafka (KRaft)**. It is designed to evaluate, compare, and optimize adaptive span watermarking algorithms against conventional heuristics across diverse out-of-order event distributions, burst patterns, and structural drift scenarios.
 
-For more details regarding the generation of spanning events datasets and their methodology, please refer to: [https://anonymous.4open.science/r/Span-Data-Generator/](https://anonymous.4open.science/r/Span-Data-Generator/)
+For more details regarding the generation of spanning events datasets and their methodology, please refer to: https://github.com/Vishesh-tamrakar/StreamSpan-Data-Generator
 
 ---
 
